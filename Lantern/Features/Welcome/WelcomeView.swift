@@ -235,7 +235,7 @@ private struct Filling: View {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 if ready {
                     Text("Your light is on.").titleStyle().accessibilityAddTraits(.isHeader)
-                    Text("That was the only time Lantern needs the internet. Try it in airplane mode.")
+                    Text("Lantern can answer without the internet now. Try it in airplane mode.")
                         .font(Theme.Face.text).lineSpacing(3).foregroundStyle(Theme.muted)
                 } else if case .failed(let why) = status {
                     Text("The download stopped.").titleStyle().accessibilityAddTraits(.isHeader)
@@ -243,7 +243,7 @@ private struct Filling: View {
                 } else {
                     BigReading(value: "\(Int((part * 100).rounded()))", unit: "%")
                     DownloadProgress(entry: entry)
-                    Text("This is the only time Lantern needs the internet. Keep it open until the light is full.")
+                    Text("After this, Lantern answers without the internet. Keep it open until the light is full.")
                         .font(Theme.Face.text).lineSpacing(3).foregroundStyle(Theme.muted)
                         .padding(.top, Theme.Space.s)
                 }

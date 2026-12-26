@@ -3,8 +3,9 @@
 <plist version="1.0">
 <dict>
 	<!--
-	Nothing leaves the phone. The only network use is downloading public model
-	weights from huggingface.co, and no identifier is sent with that request.
+	Nothing leaves the phone. The only network use is downloading models:
+	weights from huggingface.co, and Apple's speech model through the system. No
+	identifier is sent with either request.
 	-->
 	<key>NSPrivacyTracking</key>
 	<false/>

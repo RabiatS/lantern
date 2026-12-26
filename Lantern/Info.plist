@@ -6,6 +6,8 @@
 	<string>Take a photo for the model to look at. The photo stays on this device.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a photo for the model to look at. It stays on this device.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Speak a question instead of typing it. Your voice is turned into text on this device and is not kept.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>

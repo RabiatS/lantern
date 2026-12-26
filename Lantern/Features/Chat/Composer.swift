@@ -16,6 +16,11 @@ struct Composer: View {
     @State private var showLibrary = false
     @State private var showCamera = false
     @State private var showFileImporter = false
+    @State private var dictation = Dictation()
+    /// What was typed before the microphone went on; spoken words follow it.
+    @State private var typed = ""
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
 
     private var canSend: Bool {
         !app.isBusy && app.readyForOffline && (app.pendingImage == nil || app.canLook)
@@ -31,7 +36,7 @@ struct Composer: View {
             }
             HStack(alignment: .bottom, spacing: 0) {
                 pictureMenu
-                TextField(app.pendingImage == nil ? "Ask Lantern" : "Ask about the photo", text: $draft, axis: .vertical)
+                TextField(placeholder, text: $draft, axis: .vertical)
                     .lineLimit(1 ... 6)
                     .textFieldStyle(.plain)
                     .font(Theme.Face.text)
@@ -52,12 +57,29 @@ struct Composer: View {
                     #endif
                     .padding(.vertical, 11)
                     .frame(minHeight: 44)
+                if Dictation.isSupported, !app.isGenerating {
+                    microphone.transition(.opacity)
+                }
                 sendOrStop
             }
         }
         .padding(Theme.Space.xs)
         .controlGlass(RoundedRectangle(cornerRadius: Theme.Radius.composer, style: .continuous))
         .animation(Theme.Motion.settle, value: app.pendingImage == nil)
+        .onChange(of: dictation.words) { draft = SpokenWords.join(typed, dictation.words) }
+        // Typing takes over from talking.
+        .onChange(of: draft) {
+            if dictation.state == .listening, draft != SpokenWords.join(typed, dictation.words) {
+                Task { await dictation.finish() }
+            }
+        }
+        .onChange(of: scenePhase) { if scenePhase == .background { Task { await dictation.finish() } } }
+        .onDisappear { Task { await dictation.finish() } }
+        .sensoryFeedback(.impact(weight: .light), trigger: dictation.isOn)
+        .alert("Speaking is not available", isPresented: Binding(get: { dictation.problem != nil }, set: { if !$0 { dictation.problem = nil } }), presenting: dictation.problem) { problem in
+            if problem == .microphoneOff { Button("Open Settings") { openURL(Self.microphoneSettings) } }
+            Button("OK", role: .cancel) {}
+        } message: { Text($0.message) }
         .photosPicker(isPresented: $showLibrary, selection: $pickedItem, matching: .images)
         .onChange(of: pickedItem) {
             guard let item = pickedItem else { return }
@@ -84,6 +106,50 @@ struct Composer: View {
         }
         #endif
     }
+
+    private var placeholder: String {
+        switch dictation.state {
+        case .preparing: "One moment"
+        case .fetching: "Getting speech ready, once"
+        case .listening, .finishing: "Listening"
+        case .idle: app.pendingImage == nil ? "Ask Lantern" : "Ask about the photo"
+        }
+    }
+
+    /// Speak instead of typing. Orange while it listens, because orange means
+    /// something here is live.
+    private var microphone: some View {
+        let isOn = dictation.isOn
+        return Button {
+            if isOn {
+                Task { await dictation.finish() }
+            } else {
+                typed = draft
+                dictation.start()
+            }
+        } label: {
+            Image(systemName: isOn ? "waveform" : "mic")
+                .font(.system(size: 18, weight: .medium))
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.variableColor.iterative, isActive: dictation.state == .listening)
+                .foregroundStyle(isOn ? Theme.flameText : Theme.ink)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(dictation.state == .finishing || app.isBusy)
+        .accessibilityLabel(isOn ? "Stop listening" : "Speak your question")
+        .accessibilityHint(isOn ? "" : "Your voice stays on this \(Platform.device)")
+        #if os(macOS)
+        .help(isOn ? "Stop listening" : "Speak your question. Your voice stays on this Mac.")
+        #endif
+    }
+
+    #if os(macOS)
+    private static let microphoneSettings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!
+    #else
+    private static let microphoneSettings = URL(string: UIApplication.openSettingsURLString)!
+    #endif
 
     /// One button in one place. Only its symbol changes while a reply is written.
     private var sendOrStop: some View {
@@ -176,6 +242,18 @@ struct Composer: View {
     }
 
     private func send() {
+        if dictation.isOn {
+            // Wait for the last words, then send them with the rest.
+            Task {
+                await dictation.finish()
+                if canSend { sendDraft() }
+            }
+        } else {
+            sendDraft()
+        }
+    }
+
+    private func sendDraft() {
         app.send(draft)
         draft = ""
         #if os(iOS)

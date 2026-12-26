@@ -145,10 +145,12 @@ final class MacMetrics {
     private var counter = 0
     private let cores = Double(ProcessInfo.processInfo.activeProcessorCount)
 
-    func start() {
-        guard timer == nil else { return }
+    /// Every second while the readings are open, every five for the one line in
+    /// the sidebar.
+    func start(detailed: Bool) {
+        stop()
         sample()
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: detailed ? 1 : 5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.sample() }
         }
     }

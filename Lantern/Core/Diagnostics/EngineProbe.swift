@@ -1,6 +1,8 @@
 #if DEBUG
 import Foundation
+import AVFoundation
 import ImageIO
+import Speech
 #if os(macOS)
 import AppKit
 #endif
@@ -74,7 +76,7 @@ enum EngineProbe {
             Task { @MainActor in
                 func log(_ text: String) { FileHandle.standardError.write((text + "\n").data(using: .utf8)!) }
                 let metrics = MacMetrics()
-                metrics.start()
+                metrics.start(detailed: true)
                 try? await Task.sleep(for: .seconds(3.5))
                 for sample in metrics.samples { log("probe: metrics \(sample)") }
                 quit()
@@ -82,6 +84,31 @@ enum EngineProbe {
             return
         }
         #endif
+        if let path = LaunchArguments.value(for: "hear"), #available(macOS 26, *) {
+            // Turn a recording into text the way the microphone does.
+            Task { @MainActor in
+                func log(_ text: String) { FileHandle.standardError.write((text + "\n").data(using: .utf8)!) }
+                do {
+                    let transcriber = try await Dictation.transcriber(for: LaunchArguments.value(for: "locale").map(Locale.init(identifier:)) ?? .current)
+                    log("probe: hear locale=\(transcriber.selectedLocales) status=\(await AssetInventory.status(forModules: [transcriber]))")
+                    try await AssetInventory.assetInstallationRequest(supporting: [transcriber])?.downloadAndInstall()
+                    guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else { return quit() }
+                    let file = try AVAudioFile(forReading: URL(fileURLWithPath: path))
+                    let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
+                    let converter = AVAudioConverter(from: file.processingFormat, to: format)!
+                    converter.primeMethod = .none
+                    while file.framePosition < file.length, let piece = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 4096) {
+                        try file.read(into: piece)
+                        if let ready = Microphone.convert(piece, with: converter, to: format) { continuation.yield(AnalyzerInput(buffer: ready)) }
+                    }
+                    continuation.finish()
+                    try await Dictation.transcribe(stream, with: transcriber) { log("probe: heard \($0)") }
+                    log("probe: hear done")
+                } catch { log("probe: hear error \(error)") }
+                quit()
+            }
+            return
+        }
         if let backend = LaunchArguments.value(for: "bench") {
             Task { @MainActor in
                 await bench(app: app, backend: backend)

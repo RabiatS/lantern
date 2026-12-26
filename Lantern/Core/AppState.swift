@@ -42,7 +42,13 @@ final class AppState {
     private(set) var history: [Conversation] = []
     var current: Conversation
     var selectedEntry: ModelEntry
-    private(set) var isGenerating = false
+    private(set) var isGenerating = false {
+        didSet {
+            // Watching for stalls wakes the processor many times a second, so
+            // only while there is work that could cause one.
+            if isGenerating { hangs.start() } else { hangs.stop() }
+        }
+    }
     private(set) var lastError: String?
     /// Set when memory pressure unloaded the model. Cleared on the next reload.
     private(set) var unloadedByPressure = false
@@ -59,7 +65,7 @@ final class AppState {
     var persona: Persona = .general {
         didSet { resetEngineConversation() }
     }
-    /// Writing speed through the current or last reply, four readings a second.
+    /// Writing speed through the current or last reply, two readings a second.
     private(set) var speedTrace: [Double] = []
     /// The last finished reply's numbers, for the device screen.
     private(set) var lastStats: GenerationStats?
@@ -189,7 +195,6 @@ final class AppState {
             guard let self else { return ("", false, false) }
             return ("\(self.engineState)", self.isGenerating, self.isCompacting)
         }
-        hangs.start()
         #if DEBUG
         EngineProbe.runIfRequested(app: self)
         #endif
@@ -666,14 +671,14 @@ final class AppState {
                     case .token(let piece):
                         buffer += piece
                         tokens += 1
-                        // Text at about 20 updates a second, the readout at 5. The
-                        // model produces 80 tokens a second; the screen cannot use that.
+                        // Text ten times a second, the readout twice. Every update
+                        // lays the reply out again, and more often looks the same.
                         let now = ContinuousClock.now
-                        if now - lastText > .milliseconds(50) {
+                        if now - lastText > .milliseconds(100) {
                             streamingText = buffer
                             lastText = now
                         }
-                        if now - lastLive > .milliseconds(250) {
+                        if now - lastLive > .milliseconds(500) {
                             let elapsed = Self.seconds(now - started)
                             // MLX's memory counters take the allocator lock; never
                             // wait for that on the main thread.

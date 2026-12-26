@@ -61,8 +61,9 @@ struct MacChatView: View {
         }
         .onAppear {
             composing = true
-            metrics.start()
+            metrics.start(detailed: app.showsReadings)
         }
+        .onChange(of: app.showsReadings) { metrics.start(detailed: app.showsReadings) }
         .onDisappear { metrics.stop() }
         .onChange(of: app.current.id) { composing = true }
     }

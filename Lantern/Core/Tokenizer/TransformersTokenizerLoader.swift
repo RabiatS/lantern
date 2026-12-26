@@ -8,17 +8,21 @@ import Tokenizers
 /// never drift apart. This is the hand-written form of what the MLXHuggingFace
 /// macros expand to, without the macro build.
 nonisolated struct TransformersTokenizerLoader: TokenizerLoader {
+    let pacer: Pacer
+
     func load(from directory: URL) async throws -> any MLXLMCommon.Tokenizer {
         let upstream = try await Tokenizers.AutoTokenizer.from(modelFolder: directory)
-        return TokenizerBridge(upstream)
+        return TokenizerBridge(upstream, pacer: pacer)
     }
 }
 
 nonisolated private struct TokenizerBridge: MLXLMCommon.Tokenizer {
     private let upstream: any Tokenizers.Tokenizer
+    private let pacer: Pacer
 
-    init(_ upstream: any Tokenizers.Tokenizer) {
+    init(_ upstream: any Tokenizers.Tokenizer, pacer: Pacer) {
         self.upstream = upstream
+        self.pacer = pacer
     }
 
     func encode(text: String, addSpecialTokens: Bool) -> [Int] {
@@ -26,7 +30,8 @@ nonisolated private struct TokenizerBridge: MLXLMCommon.Tokenizer {
     }
 
     func decode(tokenIds: [Int], skipSpecialTokens: Bool) -> String {
-        upstream.decode(tokens: tokenIds, skipSpecialTokens: skipSpecialTokens)
+        pacer.waitForTurn()
+        return upstream.decode(tokens: tokenIds, skipSpecialTokens: skipSpecialTokens)
     }
 
     func convertTokenToId(_ token: String) -> Int? {

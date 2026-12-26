@@ -226,6 +226,19 @@ seconds, tokens in the window, the thermal state and memory. That series is the
 throttling curve. Output goes to `Documents/Benchmarks` as JSON and CSV, which
 the Files app exposes because `UIFileSharingEnabled` is on.
 
+## Heat
+
+Three things warm the device: the model, the screen, and anything that wakes the
+processor on a timer. `WritingPace` caps a reply at 40 tokens a second and lower
+as the thermal state rises or in Low Power Mode; people read about 5. `Pacer`
+enforces it inside the tokenizer bridge, the only place our code runs in the
+library's writing loop. The benchmark and summaries are not paced. Measured on a
+Mac with Llama 3.2 1B, pacing halves the graphics chip's peak power and leaves
+the energy per reply about the same: it lowers how hot the device gets, not how
+much work a reply is. Nothing on screen animates forever: the lantern rests
+after five breaths and the writing glow holds still. The stall monitor runs only
+while a reply is being written.
+
 ## Concurrency
 
 The app target uses Swift 6.2 with main-actor default isolation. Types in

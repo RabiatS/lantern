@@ -17,7 +17,11 @@ label will read "Data Not Collected".
 - No analytics, crash reporting, advertising or third-party SDKs of any kind.
 - Chats, photos and drawings are stored only on the device and deleted with
   the chat or after seven days. They are never transmitted.
-- The app makes exactly one kind of network request: downloading model files
+- Speech is turned into text on the device by Apple's SpeechAnalyzer. Audio is
+  never written to disk or transmitted.
+- If the device lacks Apple's speech model, the system downloads it from Apple
+  the first time someone speaks. No audio or text goes with that request.
+- The app itself makes one kind of network request: downloading model files
   from huggingface.co over HTTPS, at the user's request. Like any download,
   Hugging Face's servers receive the request; the app sends no identifier,
   no token and no user content with it. Apple's definition of "collected"

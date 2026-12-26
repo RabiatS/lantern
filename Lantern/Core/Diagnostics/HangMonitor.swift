@@ -6,7 +6,8 @@ import Observation
 ///
 /// A timer on the main run loop is meant to fire every fifty milliseconds,
 /// including while the user scrolls. If it fires late, the gap is the length of
-/// time the main thread was busy with something else. Anything over a quarter
+/// time the main thread was busy with something else. It runs only while a reply
+/// is being written. Anything over a quarter
 /// second is a visible hitch and gets written to `Documents/Diagnostics/hangs.jsonl`.
 @Observable
 final class HangMonitor {

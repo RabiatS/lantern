@@ -16,8 +16,11 @@ second, memory in use, and the thermal state, live, while it writes.
 ## What it is
 
 - **Fully offline inference** on Apple silicon through MLX Swift, Metal backend,
-  unified memory. The only network call the app ever makes is the one-time
-  download of public model weights from Hugging Face.
+  unified memory. The app uses the network only for one-time downloads:
+  public model weights from Hugging Face and, if the device lacks it, Apple's
+  speech model the first time someone speaks a question.
+- **Speak instead of typing.** Apple's `SpeechAnalyzer` turns a voice into text
+  on the device. Nothing is recorded or sent. Needs iOS 26 or macOS 26.
 - **A green light before anything downloads.** The app reads the phone's RAM,
   what this process may still allocate, free disk, and whether Metal is present,
   then says per model: go, go with a warning, or not on this phone.
@@ -197,7 +200,7 @@ knowledge instead of guesses. The notes below grow as the project does.
   parameter count at this size.
 - Small models loop, invent, and forget. Treat them as a writing and explaining
   partner, not a reference, and keep the context window bounded.
-- SwiftUI cannot draw 80 tokens a second. Batch text updates to about 20 a
+- SwiftUI cannot draw 80 tokens a second. Batch text updates to about 10 a
   second and make the streaming row the only view that redraws.
 - Swift 6.2 concurrency shape that worked: an actor owns the model and its
   session, pure core types are `nonisolated`, heavy work is `@concurrent` so it

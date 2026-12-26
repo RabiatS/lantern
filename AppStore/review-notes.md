@@ -32,10 +32,16 @@ Camera and photo library permissions are requested only when a photo
 is added, to attach a picture for the on-device model. Pictures never
 leave the device.
 
+Microphone permission is requested only when the microphone button in the text
+box is tapped. Speech becomes text on the device through SpeechAnalyzer
+(DictationTranscriber); audio is not stored or sent. SFSpeechRecognizer is not
+used, so there is no speech recognition permission.
+
 The models are open weights published by their authors (Meta, Alibaba,
 Microsoft, HuggingFace, Stability AI) and converted for Apple silicon by the
-MLX community. The app downloads them from huggingface.co over HTTPS. That is
-the app's only network use. Lantern does not run in the iOS Simulator because
+MLX community. The app downloads them from huggingface.co over HTTPS. The
+only other network use is the system fetching Apple's speech model, if it is
+missing, the first time someone speaks. Lantern does not run in the iOS Simulator because
 the inference library needs a physical GPU; please review on a device.
 
 The app collects no data, has no analytics and no third-party SDKs. Chats are

@@ -71,16 +71,35 @@ struct LanternGlass: View {
     }
 }
 
-/// Fades its content in and out once every four and a half seconds.
+/// Fades its content in and out, one breath every four and a half seconds, and
+/// comes to rest after a few. A screen left open should cost nothing: an
+/// animation that never ends keeps the processor and the display awake.
 private struct Breathing<Content: View>: View {
     let paused: Bool
     let steady: Bool
     @ViewBuilder let content: Content
+    @State private var began = Date.now
+    @State private var isResting = false
+    @Environment(\.scenePhase) private var scenePhase
+
+    private static var breath: Double { 4.5 }
+    private static var breaths: Double { 5 }
+
+    private var isStill: Bool { paused || steady || scenePhase == .background }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: paused || steady)) { timeline in
-            let wave = 0.5 - 0.5 * cos(timeline.date.timeIntervalSinceReferenceDate * 2 * .pi / 4.5)
-            content.opacity(steady ? 1 : paused ? 0.2 : 0.6 * wave)
+        TimelineView(.animation(minimumInterval: 1 / 15, paused: isStill || isResting)) { timeline in
+            let wave = 0.5 - 0.5 * cos(timeline.date.timeIntervalSince(began) * 2 * .pi / Self.breath)
+            content.opacity(steady ? 1 : paused ? 0.2 : isResting ? 0 : 0.6 * wave)
+        }
+        // Runs again whenever the lantern comes back into view.
+        .task(id: isStill) {
+            guard !isStill else { return }
+            began = .now
+            isResting = false
+            // Ends at the bottom of a breath, so stopping does not show.
+            try? await Task.sleep(for: .seconds(Self.breath * Self.breaths))
+            if !Task.isCancelled { isResting = true }
         }
     }
 }
@@ -123,28 +142,24 @@ struct LanternStage: View {
 }
 
 /// Where the lantern goes while it writes: a warm pool of light under the
-/// composer, brightening and dimming slowly until the reply is done.
+/// composer until the reply is done. It rises, then holds still. The graphics
+/// chip is busiest now, and moving light behind glass makes it redraw both.
 struct WritingGlow: View {
     let active: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: !active || reduceMotion)) { timeline in
-            let wave = reduceMotion ? 0.5 : 0.5 + 0.5 * sin(timeline.date.timeIntervalSinceReferenceDate * 2.2)
-            GeometryReader { room in
-                Ellipse()
-                    .fill(EllipticalGradient(
-                        stops: [
-                            .init(color: Theme.glow.opacity(0.62), location: 0),
-                            .init(color: Theme.glow.opacity(0.28), location: 0.52),
-                            .init(color: Theme.glow.opacity(0), location: 1),
-                        ],
-                        center: .center))
-                    .frame(width: min(room.size.width + 120, 1100), height: 340)
-                    .scaleEffect(0.97 + 0.03 * wave)
-                    .opacity(0.8 + 0.2 * wave)
-                    .position(x: room.size.width / 2, y: room.size.height - 20)
-            }
+        GeometryReader { room in
+            Ellipse()
+                .fill(EllipticalGradient(
+                    stops: [
+                        .init(color: Theme.glow.opacity(0.56), location: 0),
+                        .init(color: Theme.glow.opacity(0.25), location: 0.52),
+                        .init(color: Theme.glow.opacity(0), location: 1),
+                    ],
+                    center: .center))
+                .frame(width: min(room.size.width + 120, 1100), height: 340)
+                .position(x: room.size.width / 2, y: room.size.height - 20)
         }
         .opacity(active ? 1 : 0)
         .scaleEffect(active || reduceMotion ? 1 : 0.7, anchor: .bottom)

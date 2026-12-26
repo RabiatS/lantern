@@ -99,6 +99,7 @@ actor InferenceEngine {
     /// the library does not correct until a later release.
     private var conversationHasImage = false
     private var generation: Task<Void, Never>?
+    private let pacer = Pacer()
     private(set) var contextTokens = 0
 
     var loadedEntry: ModelEntry? { loaded }
@@ -124,7 +125,7 @@ actor InferenceEngine {
                 stopStrings: nil,
                 eosTokenIds: [],
                 toolCallFormat: nil)
-            let loader = TransformersTokenizerLoader()
+            let loader = TransformersTokenizerLoader(pacer: pacer)
             let context: ModelContext = switch entry.kind {
             case .text: try await LLMModelFactory.shared._load(configuration: configuration, tokenizerLoader: loader)
             case .vision: try await VLMModelFactory.shared._load(configuration: configuration, tokenizerLoader: loader)
@@ -268,6 +269,8 @@ actor InferenceEngine {
                 let started = ContinuousClock.now
                 var firstToken: Duration?
                 var reply = ""
+                // Replies are read as they arrive; nothing else is.
+                if recordInHistory { self.pacer.start() } else { self.pacer.stop() }
                 do {
                     try Task.checkCancellation()
                     for try await event in session.streamDetails(to: prompt, images: images) {
