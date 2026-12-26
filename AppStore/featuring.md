@@ -16,7 +16,7 @@ Apple's MLX framework. Turn on airplane mode and nothing changes.
 
 That makes it useful in the moments other assistants go dark: a car that will
 not start on a quiet road, a trail at dusk, a menu in a language you do not
-read, a station at midnight. Its safety personas answer from reviewed guides
+read, a station at midnight. Its safety helpers answer from reviewed guides
 built into the app and name the passage they used, because a small model's
 memory is not something to hand a person in trouble.
 

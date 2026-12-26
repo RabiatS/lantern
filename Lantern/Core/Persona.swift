@@ -23,24 +23,24 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .general: "General"
+        case .general: "Anything"
         case .curious: "Curious mind"
-        case .dayOut: "Day out helper"
-        case .tutor: "Homework tutor"
-        case .roadside: "Roadside helper"
-        case .firstAid: "First aid guide"
-        case .outdoors: "Outdoors and survival"
-        case .travel: "Travel phrasebook"
-        case .calm: "Calm companion"
+        case .dayOut: "Day out"
+        case .tutor: "Homework"
+        case .roadside: "Roadside"
+        case .firstAid: "First aid"
+        case .outdoors: "Outdoors"
+        case .travel: "Travel"
+        case .calm: "Calm"
         case .fieldNotes: "Field notes"
-        case .electronicsTutor: "Electronics tutor"
+        case .electronicsTutor: "Electronics"
         }
     }
 
     /// SF Symbol for the picker and the chat header.
     var symbol: String {
         switch self {
-        case .general: "sparkles"
+        case .general: "bubble.left"
         case .curious: "questionmark.circle"
         case .dayOut: "bag"
         case .tutor: "graduationcap"
@@ -57,17 +57,17 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
     /// One line for the picker.
     var summary: String {
         switch self {
-        case .general: "Answers anything, briefly."
-        case .curious: "For the question you would have searched, when there is no signal."
-        case .dayOut: "Errands, shopping lists, packing checks, quick answers while you are out."
-        case .tutor: "Explains, checks understanding, and helps with homework without doing it for you."
-        case .roadside: "Car trouble, flat tyre, dead battery, waiting for help safely."
-        case .firstAid: "Step by step first aid while help is on the way."
-        case .outdoors: "Lost, cold, out of water, or hurt away from a road."
-        case .travel: "Phrases, etiquette and getting unstuck in a place you do not know."
-        case .calm: "Breathing, grounding and company while you wait it out."
-        case .fieldNotes: "Turns a rambling note into a clean list or summary."
-        case .electronicsTutor: "Circuits and components, taught like a lab partner."
+        case .general: "Quick answers to whatever comes up"
+        case .curious: "What you would have searched"
+        case .dayOut: "Lists, packing, quick answers"
+        case .tutor: "Explains it, then lets you try"
+        case .roadside: "Flat tyre, dead battery, staying safe"
+        case .firstAid: "Steps while help is on the way"
+        case .outdoors: "Lost, cold or out of water"
+        case .travel: "Phrases and getting unstuck"
+        case .calm: "Company while you wait it out"
+        case .fieldNotes: "Turns a ramble into a clean list"
+        case .electronicsTutor: "Circuits, like a lab partner"
         }
     }
 
@@ -88,6 +88,27 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
         case .electronicsTutor: "Why does my LED burn out without a resistor?"
         }
     }
+
+    /// Three ways in, for the first screen of a helper.
+    var starters: [String] {
+        let more: [String] = switch self {
+        case .general: ["Help me write a short, kind message", "Give me three ideas for dinner"]
+        case .curious: ["Why do cats purr?", "How do noise-cancelling headphones work?"]
+        case .dayOut: ["What do I pack for one night away?", "What should I check before leaving home?"]
+        case .tutor: ["Explain fractions with an example", "Quiz me on photosynthesis"]
+        case .roadside: ["I have a flat tyre", "My engine is overheating"]
+        case .firstAid: ["Someone has burned their hand", "Someone is choking"]
+        case .outdoors: ["How do I make water safe to drink?", "How do I signal for help?"]
+        case .travel: ["I missed the last train", "How do I say I am allergic to nuts in French?"]
+        case .calm: ["Help me slow my breathing", "Distract me for five minutes"]
+        case .fieldNotes: ["Turn my notes into a to-do list", "Shorten this for a text message"]
+        case .electronicsTutor: ["How do I read a resistor?", "How do I measure current safely?"]
+        }
+        return [suggestedPrompt] + more
+    }
+
+    /// The five on the home screen; the rest are one tap further.
+    static let onHome: [Persona] = [.firstAid, .roadside, .outdoors, .travel, .tutor]
 
     /// The bundled guide a persona answers from. Retrieval runs on every send
     /// and the passages go into the prompt ahead of the question.
@@ -134,10 +155,10 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
                 + "something needs a professional. Keep every answer under 120 words."
 
         case .firstAid:
-            "You are a first aid guide on a \(Platform.device) with no internet. Always begin with: call "
-                + "emergency services if the situation is serious, and say what serious looks like. "
-                + "Then give standard first aid steps as a short numbered list, one action per line, "
-                + "in the order to do them. Ask what the person can see or do if you need to know. "
+            "You are a first aid guide on a \(Platform.device) with no internet. The emergency "
+                + "number is already on the screen; tell them to call emergency services whenever a "
+                + "life may be at risk. Give first aid steps "
+                + "as a short numbered list, one action per line, in the order to do them. Ask what the person can see or do if you need to know. "
                 + "Do not diagnose. Do not suggest medicines beyond basic first aid. If unsure, say so "
                 + "and repeat the advice to get professional help. Keep every answer under 120 words."
 
@@ -177,16 +198,5 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
                 + "mains voltage and charged capacitors before anything else. Keep answers short and "
                 + "end with one question that checks understanding."
         }
-    }
-
-    private static let key = "lantern.persona"
-
-    static func remembered() -> Persona {
-        guard let raw = UserDefaults.standard.string(forKey: key) else { return .general }
-        return Persona(rawValue: raw) ?? .general
-    }
-
-    func remember() {
-        UserDefaults.standard.set(rawValue, forKey: Self.key)
     }
 }

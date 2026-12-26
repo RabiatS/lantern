@@ -24,6 +24,10 @@ nonisolated struct DeviceReport: Sendable, Equatable {
     /// The hardware model as the system reports it, like "iPhone17,1",
     /// "iPad16,3" or "Mac16,7". Shown so a tester can see which device was read.
     var hardwareModel: String = ""
+
+    /// Whole gigabytes, the way it says on the box. A device reports a little
+    /// less than it was sold with, so this rounds up.
+    var memoryAsSold: Int { Int((Double(physicalMemory) / Double(1 << 30)).rounded(.up)) }
 }
 
 /// Whether one model should be offered on this device.

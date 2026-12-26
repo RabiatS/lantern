@@ -9,8 +9,8 @@ struct ImpactAndProfileTests {
         impact.seedPreview(replies: 1000, tokens: 0, seconds: 0, characters: 0)
         #expect(abs(impact.waterSavedMillilitres - 260) < 0.001)
         #expect(abs(impact.glassesOfWaterSaved - 1.04) < 0.001)
-        #expect(SettingsView.water(260) == "260 mL")
-        #expect(SettingsView.water(1500) == "1.50 L")
+        #expect(Impact.waterParts(260) == ("260", "mL"))
+        #expect(Impact.waterParts(1500) == ("1.50", "L"))
     }
 
     @Test func aboutYouIsOffUntilSomethingIsWrittenAndStaysSmall() throws {

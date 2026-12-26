@@ -1,22 +1,38 @@
 import SwiftUI
 
-/// Welcome until a model is on the phone, then the chat.
+/// Welcome until a model is here, then the chat.
 ///
 /// `--screen=<name>` on the command line opens one screen directly, for
-/// screenshots: welcome, chat, personas, history, settings, transparency.
+/// screenshots: welcome, pick, download, helpers, step, or any place that opens
+/// over the chat. `--scene=<name>` picks what the sample chat is doing.
 struct RootView: View {
     @Environment(AppState.self) private var app
 
-    private var forced: String? { LaunchArguments.value(for: "screen") }
-
     var body: some View {
         Group {
-            switch forced {
+            switch LaunchArguments.value(for: "screen") {
             case "welcome": WelcomeView()
-            case "personas": PersonaSheet()
-            case "history": HistorySheet()
-            case "settings": SettingsView()
-            case "transparency": NavigationStack { TransparencyView() }.background(Theme.background)
+            case "pick": WelcomeView(path: [.pick])
+            case "download": WelcomeView(path: [.pick, .download(ModelCatalog.llama3_2_1B)])
+            case "guide":
+                GuidePages(title: "First aid guide", passages: Array((app.guides?.passages(in: .firstAid) ?? []).dropFirst().prefix(2)))
+            case "step":
+                StepView(title: "First aid", steps: ReplyBlocks.steps(fromGuide: app.guides?.passages(in: .firstAid).first { $0.title == "Severe bleeding" }?.text ?? "Loading. The guide."), origin: "From the guide", offersCall: true)
+            #if os(iOS)
+            case "helpers": ChatView(showHelpers: true)
+            case "chats": ChatView(path: [.chats])
+            case "device": ChatView(path: [.device])
+            case "settings": ChatView(path: [.device, .settings])
+            case "saved": ChatView(path: [.device, .settings, .saved])
+            case "how": ChatView(path: [.device, .settings, .how])
+            case "about": ChatView(path: [.device, .settings, .about])
+            case "addmodel": ChatView(path: [.device, .settings, .addModel])
+            case "speedtest": ChatView(path: [.device, .settings, .speedTest])
+            case "model": ChatView(path: [.device, .model(ModelCatalog.llama3_1_8B)])
+            #else
+            case "settings": NavigationStack { SettingsView().places() }
+            case "device": NavigationStack { DeviceView().places() }
+            #endif
             default:
                 if app.showWelcome {
                     WelcomeView().transition(.opacity)
@@ -29,6 +45,6 @@ struct RootView: View {
                 }
             }
         }
-        .animation(.easeInOut(duration: 0.3), value: app.showWelcome)
+        .animation(.easeInOut(duration: 0.4), value: app.showWelcome)
     }
 }

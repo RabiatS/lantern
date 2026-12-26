@@ -39,6 +39,8 @@ nonisolated struct Conversation: Identifiable, Codable, Equatable, Sendable {
     var messages: [ChatMessage]
     let createdAt: Date
     var updatedAt: Date
+    /// The helper it was held with. Nil in chats saved before this was kept.
+    var persona: Persona?
 
     init(id: UUID = UUID(), title: String = "New chat", modelId: String, messages: [ChatMessage] = [], createdAt: Date = Date()) {
         self.id = id

@@ -130,6 +130,11 @@ enum EngineProbe {
     /// does when a photo is attached. The probe chat is deleted afterwards.
     @MainActor
     private static func throughApp(app: AppState, entry: ModelEntry, question: String, image: URL?, log: (String) -> Void) async {
+        // The probe's turns are not the person's: put back what they had counted
+        // and chosen.
+        let keys = ["lantern.impact", "lantern.selectedModel", "lantern.persona", "lantern.backend"]
+        let before = keys.map { ($0, UserDefaults.standard.object(forKey: $0)) }
+        defer { for (key, value) in before { UserDefaults.standard.set(value, forKey: key) } }
         if let first = LaunchArguments.value(for: "first").flatMap(ModelCatalog.entry(id:)) {
             app.select(first)
             try? await app.ensureLoaded()
@@ -143,7 +148,7 @@ enum EngineProbe {
             log("probe: profile block \(app.profile.promptBlock?.debugDescription ?? "none")")
         }
         defer { if testProfile { app.profile.eraseAll() } }
-        app.newConversation()
+        app.newConversation(with: LaunchArguments.value(for: "persona").flatMap(Persona.init(rawValue:)))
         var turns: [(String, URL?)] = [(question, image)]
         if let follow = LaunchArguments.value(for: "follow") { turns.append((follow, nil)) }
         if let follow = LaunchArguments.value(for: "follow2") { turns.append((follow, nil)) }
@@ -158,6 +163,10 @@ enum EngineProbe {
             while app.isGenerating { try? await Task.sleep(for: .milliseconds(100)) }
             let reply = app.current.messages.last
             log("probe: < \(reply?.text.debugDescription ?? "nil") stats=\(reply?.stats.map { "\($0.generatedTokens) tokens" } ?? "none") error=\(app.lastError ?? "none")")
+            // How the screen would draw it.
+            let text = reply?.text ?? ""
+            for block in ReplyBlocks.parse(text) { log("probe:   \(block)") }
+            log("probe:   follow-ups \(FollowUps.after(text, persona: app.persona))")
         }
         app.delete(app.current)
     }

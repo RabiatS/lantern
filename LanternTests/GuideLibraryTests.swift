@@ -62,11 +62,25 @@ struct GuideLibraryTests {
         #expect(lost.contains { $0.passage.title == "Lost: stop" || $0.passage.title == "Shelter and warmth first" })
     }
 
+    @Test func shortRepliesAreLookedUpWithTheQuestionBeforeThem() {
+        #expect(GuideLibrary.query(for: "Yes", after: ["Someone has a very deep cut on their hand"]) == "Someone has a very deep cut on their hand Yes")
+        #expect(GuideLibrary.query(for: "Yes", after: [String]()) == "Yes")
+        #expect(GuideLibrary.query(for: "Someone has burned their whole hand", after: ["My friend is choking on some food"]) == "Someone has burned their whole hand")
+    }
+
+    @Test func guideStepsKeepEveryWordOfTheGuide() {
+        let steps = ReplyBlocks.steps(fromGuide: "A deep cut. Press hard on it. Raise the limb if that does not hurt.")
+        #expect(steps.map(\.spoken) == ["Press hard on it.", "Raise the limb if that does not hurt."])
+        for passage in GuideLibrary().passages {
+            #expect(!ReplyBlocks.steps(fromGuide: passage.text).contains { $0.spoken.isEmpty }, "\(passage.title)")
+        }
+    }
+
     @Test func groundedPromptWrapsPassagesAndQuestion() {
         let passage = Passage(guide: .firstAid, title: "Burns and scalds", text: "Cool under running water.")
         let prompt = GuideLibrary.groundedPrompt(question: "I burnt my hand", passages: [RetrievedPassage(passage: passage, score: 1)])
         #expect(prompt.contains("[Guide: Burns and scalds]"))
-        #expect(prompt.hasSuffix("Question: I burnt my hand"))
+        #expect(prompt.contains("Question: I burnt my hand\nAnswer from the guide only"))
         #expect(GuideLibrary.groundedPrompt(question: "hi", passages: []) == "hi")
     }
 }

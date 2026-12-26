@@ -1,242 +1,120 @@
 import SwiftUI
 
-/// The main screen: one conversation, the persona it is running under, and the
-/// instrument strip while a reply is being written.
-///
-/// Laid out as a plain vertical stack, transcript over composer, so the
-/// keyboard pushes the composer up with it. An inset composer looked the same
-/// but let the keyboard cover the text being typed on a real phone.
+/// The phone and iPad: the lantern, then the conversation, over one composer.
 struct ChatView: View {
     @Environment(AppState.self) private var app
     @State private var draft = ""
     @FocusState private var composing: Bool
-    @State private var showHistory = false
-    @State private var showPersonas = false
-    @State private var showSettings = false
+    @State private var path: [Place]
+    @State private var showHelpers: Bool
     @State private var keyboard = KeyboardObserver()
 
+    init(path: [Place] = [], showHelpers: Bool = false) {
+        _path = State(initialValue: path)
+        _showHelpers = State(initialValue: showHelpers)
+    }
+
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                ChatTranscript(keyboardHeight: keyboard.height)
-                ChatBottomBar(draft: $draft, composing: $composing)
-                    .padding(.bottom, keyboard.height)
+        let isHome = app.isHome
+        NavigationStack(path: $path) {
+            ZStack {
+                HomeView(active: isHome, typing: keyboard.height > 0, light: app.light) { persona in
+                    withAnimation(Theme.Motion.settle) { app.newConversation(with: persona) }
+                } more: {
+                    showHelpers = true
+                }
+                .readableColumn()
+                if !isHome {
+                    ChatTranscript(keyboardHeight: keyboard.height)
+                        .transition(.opacity)
+                }
             }
-            .background(Theme.background.ignoresSafeArea())
+            .animation(.easeOut(duration: 0.3), value: isHome)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                ChatBottomBar(draft: $draft, composing: $composing) { path.append(.device) }
+            }
             // Keyboard avoidance is done by hand, see KeyboardObserver.
+            .padding(.bottom, keyboard.height)
+            .background {
+                ZStack {
+                    Theme.background
+                    WritingGlow(active: app.isGenerating)
+                }
+                .ignoresSafeArea()
+            }
             .ignoresSafeArea(.keyboard, edges: .bottom)
             .onAppear { keyboard.start() }
             .onDisappear { keyboard.stop() }
+            .toolbar { toolbar(isHome: isHome) }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Theme.background, for: .navigationBar)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .navigation) {
-                    Button { showHistory = true } label: {
-                        Image(systemName: "clock.arrow.circlepath")
-                    }
-                    .accessibilityLabel("History")
+            .places()
+        }
+        .tint(Theme.ink)
+        .sheet(isPresented: $showHelpers) {
+            HelpersView { app.newConversation(with: $0) }
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: app.isGenerating) { _, writing in writing }
+    }
+
+    @ToolbarContentBuilder
+    private func toolbar(isHome: Bool) -> some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            if isHome {
+                Button("Chats", systemImage: "line.3.horizontal") { path.append(.chats) }
+            } else {
+                Button("Home", systemImage: "chevron.left") {
+                    composing = false
+                    app.goHome()
                 }
-                ToolbarItem(placement: .principal) {
-                    Button { showPersonas = true } label: {
-                        HStack(spacing: Theme.Space.xs) {
-                            Image(systemName: app.persona.symbol)
-                            Text(app.persona.title)
-                            Image(systemName: "chevron.down").font(.caption2)
-                        }
-                        .font(Theme.heading(.headline))
+            }
+        }
+        if !isHome {
+            ToolbarItem(placement: .principal) {
+                Button { showHelpers = true } label: {
+                    Text(app.persona == .general ? "Lantern" : app.persona.title)
+                        .font(Theme.Face.head)
                         .foregroundStyle(Theme.ink)
-                    }
-                    .accessibilityLabel("Change persona")
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    HStack(spacing: Theme.Space.s) {
-                        Button { app.newConversation() } label: {
-                            Image(systemName: "square.and.pencil")
-                        }
-                        .accessibilityLabel("New chat")
-                        Button { showSettings = true } label: {
-                            Image(systemName: "slider.horizontal.3")
-                        }
-                        .accessibilityLabel("Models and settings")
-                    }
-                }
+                .accessibilityHint("Change helper")
             }
-            .tint(Theme.accent)
         }
-        .sheet(isPresented: $showHistory) { HistorySheet() }
-        .sheet(isPresented: $showPersonas) { PersonaSheet() }
-        .sheet(isPresented: $showSettings) { SettingsView() }
-    }
-}
-
-/// The conversation itself, shared by the phone screen and the Mac window.
-struct ChatTranscript: View {
-    @Environment(AppState.self) private var app
-    /// Keeps the last message in view as the keyboard rises. Zero on the Mac.
-    var keyboardHeight: CGFloat = 0
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: Theme.Space.m) {
-                    if app.current.messages.isEmpty {
-                        EmptyChat(persona: app.persona, fact: app.fact) { prompt in
-                            app.send(prompt)
-                        }
-                        .padding(.top, Theme.Space.xl)
-                    }
-                    ForEach(app.current.messages) { message in
-                        MessageBubble(message: message)
-                            .id(message.id)
-                    }
-                    if app.isCompacting {
-                        HStack(spacing: Theme.Space.s) {
-                            ProgressView().tint(Theme.accent)
-                            Text("Summarising older messages so the chat can go on…")
-                        }
-                        .font(.caption)
-                        .foregroundStyle(Theme.muted)
-                    }
-                    Color.clear.frame(height: 1).id("bottom")
+        ToolbarItem(placement: .primaryAction) {
+            if isHome {
+                Button("This \(Platform.product)", systemImage: "cpu") { path.append(.device) }
+            } else {
+                Button("New chat", systemImage: "square.and.pencil") {
+                    app.newConversation()
+                    composing = true
                 }
-                .padding(.horizontal, Theme.Space.l)
-                .padding(.top, Theme.Space.s)
-            }
-            #if os(iOS)
-            .scrollDismissesKeyboard(.interactively)
-            #endif
-            .onChange(of: app.current.messages.count) {
-                withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom") }
-            }
-            .onChange(of: app.streamingText) {
-                proxy.scrollTo("bottom")
-            }
-            .onChange(of: keyboardHeight) {
-                proxy.scrollTo("bottom")
+                .disabled(app.current.messages.isEmpty)
             }
         }
     }
 }
 
-/// Readouts, warnings and the composer, under the transcript on both platforms.
-struct ChatBottomBar: View {
-    @Environment(AppState.self) private var app
-    @Binding var draft: String
-    var composing: FocusState<Bool>.Binding
-
-    var body: some View {
-        VStack(spacing: Theme.Space.s) {
-            if let live = app.live {
-                LiveStrip(live: live)
-            }
-            if let progress = app.pictureProgress {
-                HStack(spacing: Theme.Space.s) {
-                    ProgressView().tint(Theme.accent)
-                    Text(progress).font(Theme.readout(.footnote)).foregroundStyle(Theme.ink)
-                    Spacer()
-                    Button("Stop") { app.stopDrawing() }.font(.footnote.weight(.semibold))
-                }
-                .padding(.horizontal, Theme.Space.l)
-                .padding(.vertical, Theme.Space.s)
-                .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
-            }
-            if let context = app.context, context.isHigh, !app.isCompacting {
-                ContextChip(usage: context) { app.compact() }
-            }
-            if app.unloadedByPressure {
-                Text("The model was set down to free memory. It picks back up on your next message.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.warn)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if let error = app.lastError {
-                Text(error)
-                    .font(.caption)
-                    .foregroundStyle(Theme.danger)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            Composer(draft: $draft, composing: composing)
-        }
-        .padding(.horizontal, Theme.Space.l)
-        .padding(.vertical, Theme.Space.s)
-        .background(Theme.background)
-    }
+/// Screens that open on top of the chat, or inside the Mac's Settings window.
+enum Place: Hashable {
+    case chats, device, settings, saved, how, about, addModel, speedTest, pictures
+    case model(ModelEntry)
 }
 
-/// What an empty chat shows: the persona, one tap to try it, and something
-/// worth knowing about how this works. The card goes away with the first message.
-private struct EmptyChat: View {
-    let persona: Persona
-    let fact: String
-    let start: (String) -> Void
-
-    var body: some View {
-        VStack(spacing: Theme.Space.l) {
-            LanternMark(size: 64)
-            VStack(spacing: Theme.Space.xs) {
-                Text(persona.title)
-                    .font(Theme.heading(.title2))
-                    .foregroundStyle(Theme.ink)
-                Text(persona.summary)
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.muted)
-                    .multilineTextAlignment(.center)
+extension View {
+    func places() -> some View {
+        navigationDestination(for: Place.self) { place in
+            switch place {
+            case .chats: ChatsView()
+            case .device: DeviceView()
+            case .settings: SettingsView()
+            case .saved: SavedView()
+            case .how: TransparencyView()
+            case .about: AboutYouView()
+            case .addModel: AddModelView()
+            case .speedTest: SpeedTestView()
+            case .pictures: PictureModelView()
+            case .model(let entry): ModelView(entry: entry)
             }
-            Button {
-                start(persona.suggestedPrompt)
-            } label: {
-                HStack(alignment: .top, spacing: Theme.Space.s) {
-                    Image(systemName: "arrow.turn.down.right")
-                        .foregroundStyle(Theme.accent)
-                    Text(persona.suggestedPrompt)
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.ink)
-                        .multilineTextAlignment(.leading)
-                }
-                .padding(Theme.Space.m)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
-            }
-            .buttonStyle(.plain)
-
-            VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                Label("Did you know", systemImage: "lightbulb")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
-                Text(fact)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.muted)
-                    .multilineTextAlignment(.leading)
-            }
-            .padding(Theme.Space.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
-
-            Text("No signal needed. Nothing leaves this \(Platform.device).")
-                .font(.caption)
-                .foregroundStyle(Theme.muted)
         }
-    }
-}
-
-/// The context window filling up, with the way out.
-private struct ContextChip: View {
-    let usage: ContextUsage
-    let compact: () -> Void
-
-    var body: some View {
-        HStack {
-            Text("Context \(Int(usage.fraction * 100))% full")
-                .font(Theme.readout(.caption))
-            Spacer()
-            Button("Compact", action: compact)
-                .font(.caption.weight(.semibold))
-        }
-        .foregroundStyle(usage.isCritical ? Theme.warn : Theme.muted)
-        .padding(.horizontal, Theme.Space.m)
-        .padding(.vertical, Theme.Space.s)
-        .background(Theme.surfaceRaised, in: Capsule())
     }
 }

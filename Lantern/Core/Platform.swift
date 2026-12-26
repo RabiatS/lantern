@@ -17,6 +17,7 @@ nonisolated enum Platform {
     static let filesPlace = "Lantern's Documents folder on this Mac"
     /// No mobile data on a Mac, so no Wi-Fi-only switch.
     static let hasCellular = false
+    static let dials = false
     #else
     /// iPad or iPhone, read from the hardware model rather than assumed.
     static let isPad = DeviceCapability.hardwareModel().hasPrefix("iPad")
@@ -28,6 +29,8 @@ nonisolated enum Platform {
     static let filesPlace = "the Files app"
     /// Wi-Fi-only iPads have no mobile data either, but the switch is harmless there.
     static let hasCellular = true
+    /// Only an iPhone can place an emergency call.
+    static let dials = !isPad
     #endif
 }
 

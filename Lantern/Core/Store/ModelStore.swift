@@ -117,6 +117,13 @@ final class ModelStore {
     }
 
     #if DEBUG
+    func seedPreviewMissing(_ entry: ModelEntry) { status[entry.id] = .notInstalled }
+
+    /// Pretend this one is partway down, for screenshots.
+    func seedPreviewDownload(_ entry: ModelEntry, part: Double) {
+        status[entry.id] = .downloading(written: Int64(Double(entry.approximateBytes) * part), total: entry.approximateBytes, file: "model.safetensors")
+    }
+
     /// Pretend these models are on the phone, for screenshots in the simulator.
     func seedPreviewInstalled(_ entries: [ModelEntry]) {
         for entry in entries {

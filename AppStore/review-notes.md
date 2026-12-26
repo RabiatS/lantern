@@ -5,29 +5,31 @@ a fresh install.
 
 How to try it:
 
-1. On first launch, pick "Llama 3.2 1B" (663 MB) and tap Download. It needs
-   Wi-Fi by default; a toggle in Settings allows cellular. The download is
+1. On first launch tap Get started, leave "Everyday" (Llama 3.2 1B, 663 MB)
+   chosen and tap Download. It needs Wi-Fi by default; a toggle in Settings
+   allows cellular. The download is
    verified against the publisher's checksums.
-2. Tap Start. Type anything, or tap the example prompt. Replies stream in
+2. Tap Start when it is full. Type anything. Replies stream in
    under a second on a recent iPhone.
 3. Turn on airplane mode and send another message. Nothing changes: no
    network is used after the download.
-4. The persona picker (title at the top) switches the assistant's role. First
-   aid, roadside and outdoors answer from guides built into the app and show
-   which passage they used under each reply.
-5. Settings (sliders icon) shows the device readout, the models, a benchmark,
-   and "How Lantern works, in plain words".
+4. The first screen lists helpers. First aid, Roadside and Outdoors answer from
+   guides built into the app and show which passage they used under each reply.
+   They also show a button that calls the emergency number for the device's
+   region. It opens the phone's own call prompt; please do not complete the call.
+5. The chip icon at the top right opens "This iPhone": live readings and the
+   models. The gear there opens Settings, with the speed test and "How Lantern
+   works".
 
 Optional features that need a larger download:
 
-- Photos: download "SmolVLM 500M" or "Qwen2-VL 2B" under Models, then use
-  the camera button in the composer.
-- Drawing: download the picture maker under "Drawing pictures" (2.6 GB), type
-  a description, then choose "Draw a picture from this text" from the camera
-  button. This needs an iPhone with 6 GB of memory or more.
+- Photos: under This iPhone, get "Sees photos, small" (SmolVLM 500M) or
+  "Sees photos" (Qwen2-VL 2B), then use the plus button beside the text box.
+- Drawing: get "Draws pictures" (SD-Turbo) in the same list, type a description,
+  then choose "Draw a picture" from the plus button. This needs an iPhone with 6 GB of memory or more.
 
-Camera and photo library permissions are requested only when the camera
-button is used, to attach a picture for the on-device model. Pictures never
+Camera and photo library permissions are requested only when a photo
+is added, to attach a picture for the on-device model. Pictures never
 leave the device.
 
 The models are open weights published by their authors (Meta, Alibaba,

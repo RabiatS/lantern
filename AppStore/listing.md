@@ -25,8 +25,8 @@ WHAT IT DOES
 • Draws pictures from a description, on the phone, in a few seconds.
 • Keeps chats for seven days, then deletes them. Delete any chat sooner with a swipe.
 
-PERSONAS FOR WHEN THERE IS NO SIGNAL
-Roadside helper, first aid guide, outdoors and survival, travel phrasebook, a calm companion for waiting it out, a day-out helper for lists and errands, a homework tutor, an electronics tutor, and a curious mind for the question you would have searched. The safety personas answer from reviewed guides built into the app and name the passage they used.
+HELPERS FOR WHEN THERE IS NO SIGNAL
+Roadside helper, first aid guide, outdoors and survival, travel phrasebook, a calm companion for waiting it out, a day-out helper for lists and errands, a homework tutor, an electronics tutor, and a curious mind for the question you would have searched. The safety helpers answer from reviewed guides built into the app, name the passage they used, keep the emergency number on screen, and can show one step at a time.
 
 A GREEN LIGHT BEFORE YOU DOWNLOAD
 Lantern reads your phone's memory, free space and chip and tells you which models will run comfortably, which will be tight, and which will not run at all, before a byte is downloaded. Choose from small, fast models that run on any supported iPhone up to larger ones for Pro phones.

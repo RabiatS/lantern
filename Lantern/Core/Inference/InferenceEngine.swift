@@ -163,11 +163,15 @@ actor InferenceEngine {
     /// send rather than now.
     /// `pictureURL` finds the file for a message's picture, so a vision model
     /// sees earlier pictures again when the conversation is rebuilt.
+    private var steady = false
+
     func beginConversation(
-        instructions: String?, history: [ChatMessage], pictureURL: (@Sendable (String) -> URL)? = nil
+        instructions: String?, history: [ChatMessage], pictureURL: (@Sendable (String) -> URL)? = nil,
+        steady: Bool = false
     ) async throws {
         guard container != nil else { throw EngineError.noModelLoaded }
         self.instructions = instructions
+        self.steady = steady
         let sees = loaded?.kind == .vision
         self.history = history.compactMap { message in
             switch message.role {
@@ -187,8 +191,10 @@ actor InferenceEngine {
         await recountContext()
     }
 
-    static func generateParameters(for tier: DeviceTier) -> GenerateParameters {
-        var parameters = GenerateParameters(temperature: 0.6, topP: 0.9)
+    /// `steady` is for replies copied from a guide, where variety is a fault.
+    /// Not zero: with no randomness at all a 1B model falls into loops.
+    static func generateParameters(for tier: DeviceTier, steady: Bool = false) -> GenerateParameters {
+        var parameters = GenerateParameters(temperature: steady ? 0.2 : 0.6, topP: 0.9)
         parameters.maxTokens = InferenceLimits.maxGeneratedTokens
         parameters.maxKVSize = InferenceLimits.maxKVTokens(for: tier)
         #if DEBUG
@@ -214,7 +220,7 @@ actor InferenceEngine {
             container,
             instructions: instructions,
             history: history,
-            generateParameters: Self.generateParameters(for: tier),
+            generateParameters: Self.generateParameters(for: tier, steady: steady),
             processing: Self.imageProcessing)
         self.session = session
         return run(session: session, prompt: prompt, images: imageURL.map { [.url($0)] } ?? [], recordInHistory: true)

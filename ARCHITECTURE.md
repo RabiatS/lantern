@@ -140,14 +140,17 @@ benchmark. Generation parameters come from the tier: the KV window is 2048,
 4096 or 8192 tokens through `maxKVSize`, which makes MLX use a rotating cache
 so a long chat cannot grow without bound.
 
-**GuideLibrary** grounds the safety personas. Three reviewed texts ship in
+**GuideLibrary** grounds the safety helpers (`Persona` in the code). Three reviewed texts ship in
 the app bundle (first aid, roadside, outdoors), split into passages at their
-headings. On every send from one of those personas the question is scored
+headings. On every send from one of those helpers the question is scored
 against the passages with BM25 over stemmed words, heading words counted three
 times, plus Apple's on-device sentence embedding from the NaturalLanguage
-framework for meaning when the words differ. The top three passages go into
-the prompt ahead of the question with an instruction to answer only from them
-and to say so when they do not cover the case. The reply shows which passages
+framework for meaning when the words differ. `GuideWords` adds the everyday words people
+use for each page, and "not breathing" counts as a word of its own. When a
+page clearly matches it is shown as the reply, without the model. For later
+questions the best passage goes into the prompt already numbered;
+up to three are listed under the reply. `GuideLookupTests` holds the questions
+the lookup must get right. The reply shows which passages
 it was given. Nothing is downloaded for this and the whole index is built once
 at launch off the main actor. The upgrade path, if retrieval quality ever
 needs it, is the embedders in mlx-swift-lm; the corpus is small enough that

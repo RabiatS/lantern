@@ -69,13 +69,15 @@ final class Profile {
     }
 
     /// What is added to the instructions, or nil when there is nothing to add.
-    var promptBlock: String? {
+    var promptBlock: String? { promptBlock(naming: true) }
+
+    func promptBlock(naming: Bool) -> String? {
         guard isActive else { return nil }
         func clean(_ text: String) -> String {
             String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxFieldLength))
         }
         var lines: [String] = []
-        if !clean(name).isEmpty { lines.append("Their name: \(clean(name)).") }
+        if naming, !clean(name).isEmpty { lines.append("Their name: \(clean(name)). That is the person, not you. You are Lantern.") }
         if !clean(age).isEmpty { lines.append("Their age: \(clean(age)).") }
         if !clean(about).isEmpty { lines.append("About them: \(clean(about))") }
         if !clean(style).isEmpty { lines.append("How they like answers: \(clean(style))") }
@@ -83,7 +85,8 @@ final class Profile {
             lines.append("Things they asked you to remember:")
             lines += memories.map { "- \($0)" }
         }
-        var block = "About the person you are talking with, written by them. Use it only where it helps; do not repeat it back unless asked.\n"
+        guard !lines.isEmpty else { return nil }
+        var block = "About the person you are talking with, written by them. Use it only where it helps. Do not repeat it back or open with their name.\n"
             + lines.joined(separator: "\n")
         if block.count > Self.maxPromptCharacters { block = String(block.prefix(Self.maxPromptCharacters)) }
         return block

@@ -50,6 +50,11 @@ final class Impact {
     }
     #endif
 
+    /// Millilitres under a litre, litres after.
+    static func waterParts(_ millilitres: Double) -> (number: String, unit: String) {
+        millilitres < 1000 ? (String(format: "%.0f", millilitres), "mL") : (String(format: "%.2f", millilitres / 1000), "L")
+    }
+
     // MARK: Estimates, with the assumptions in the open
 
     /// Energy a data-centre reply costs, in watt-hours. Published estimates for

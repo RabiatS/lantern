@@ -11,6 +11,15 @@ struct LanternApp: App {
         #if os(macOS) && DEBUG
         WindowSnapshot.reportLater()
         #endif
+        #if os(iOS)
+        // System titles in the same weight and spacing as the ones we draw.
+        let title = UIFont.systemFont(ofSize: 34, weight: .semibold)
+        UINavigationBar.appearance().largeTitleTextAttributes = [
+            .font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: title),
+            .kern: -0.9,
+            .foregroundColor: UIColor(Theme.ink),
+        ]
+        #endif
     }
 
     var body: some Scene {
@@ -29,7 +38,7 @@ struct LanternApp: App {
         #if os(macOS)
         // Lantern > Settings… (Command-Comma), the Mac's own place for this.
         Settings {
-            SettingsView()
+            NavigationStack { SettingsView().places() }
                 .environment(app)
                 .frame(width: 620, height: 720)
         }
@@ -49,18 +58,20 @@ struct LanternCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Chat") { app.newConversation() }
+            Button("New Chat") { app.goHome() }
                 .keyboardShortcut("n")
         }
         CommandMenu("Chat") {
             Button("Stop Writing") { app.stop() }
                 .keyboardShortcut(".")
                 .disabled(!app.isGenerating)
-            Button("Compact Chat") { app.compact() }
+            Button("Shorten Chat") { app.compact() }
                 .keyboardShortcut("k", modifiers: [.command, .shift])
                 .disabled(app.isBusy || app.current.messages.isEmpty)
             Divider()
-            Picker("Persona", selection: Binding(get: { app.persona }, set: { app.persona = $0 })) {
+            Toggle("Live Readings", isOn: Binding(get: { app.showsReadings }, set: { app.showsReadings = $0 }))
+                .keyboardShortcut("i", modifiers: [.command, .option])
+            Picker("Helper", selection: Binding(get: { app.persona }, set: { app.newConversation(with: $0) })) {
                 ForEach(Persona.allCases, id: \.self) { persona in
                     Text(persona.title).tag(persona)
                 }
@@ -73,16 +84,14 @@ struct LanternCommands: Commands {
 #if os(macOS) && DEBUG
 /// `--snapshot=<path.png>` writes a picture of the first window a few seconds
 /// after launch and quits, so the Mac layout can be checked from a script
-/// without the screen-recording permission that screencapture needs. It
-/// renders the Core Animation layer tree, which leaves Metal-backed SwiftUI
-/// content blank, so it proves the window and the chrome, not the transcript.
+/// without the screen-recording permission that screencapture needs.
 /// The window report on stderr is what found the two launch problems on
 /// macOS: Xcode 27's debug dylib, and bare command-line words, which AppKit
 /// treats as documents to open.
 enum WindowSnapshot {
     /// Print what AppKit knows about our windows, three seconds in.
     static func reportLater() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
             let windows = NSApp.windows
             FileHandle.standardError.write("lantern windows: \(windows.count) activation=\(NSApp.activationPolicy().rawValue) active=\(NSApp.isActive)\n".data(using: .utf8)!)
             for w in windows {
@@ -99,23 +108,17 @@ enum WindowSnapshot {
             guard let window = NSApp.windows.first(where: { $0.isVisible }) ?? NSApp.windows.first else {
                 log("snapshot: no window"); NSApp.terminate(nil); return
             }
-            guard let view = window.contentView else { log("snapshot: no content view"); NSApp.terminate(nil); return }
-            // SwiftUI draws into Core Animation layers; render the layer tree,
-            // which a plain view cache leaves blank.
-            let scale = window.backingScaleFactor
-            let size = view.bounds.size
-            guard let layer = view.layer,
-                  let context = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * scale),
-                                          bitsPerComponent: 8, bytesPerRow: 0,
-                                          space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                          bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue) else {
-                log("snapshot: no layer or context"); NSApp.terminate(nil); return
+            // A process may read its own windows from the window server without
+            // the screen-recording permission. The call is gone from the SDK
+            // but not from the system, so it is looked up by name.
+            typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+            guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else {
+                log("snapshot: no capture call"); NSApp.terminate(nil); return
             }
-            // Core Graphics is bottom-up; flip so the PNG reads top-down.
-            context.translateBy(x: 0, y: size.height * scale)
-            context.scaleBy(x: scale, y: -scale)
-            layer.render(in: context)
-            guard let image = context.makeImage() else { log("snapshot: no image"); NSApp.terminate(nil); return }
+            let capture = unsafeBitCast(symbol, to: Capture.self)
+            guard let image = capture(.null, 8, UInt32(window.windowNumber), 1)?.takeRetainedValue() else {
+                log("snapshot: no image"); NSApp.terminate(nil); return
+            }
             let rep = NSBitmapImageRep(cgImage: image)
             guard let png = rep.representation(using: .png, properties: [:]) else { log("snapshot: no png"); NSApp.terminate(nil); return }
             do {

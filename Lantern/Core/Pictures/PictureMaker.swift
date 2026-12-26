@@ -90,6 +90,14 @@ final class PictureStore {
     }
 
     private(set) var status: Status = .notInstalled
+    /// How much has arrived, 0 to 1.
+    var part: Double {
+        switch status {
+        case .downloading(let written, let total, _): total > 0 ? Double(written) / Double(total) : 0
+        case .verifying, .installed: 1
+        default: 0
+        }
+    }
     let root: URL
     private var task: Task<Void, Never>?
     var wifiOnly = true

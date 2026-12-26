@@ -98,20 +98,33 @@ cannot see its memory, choose its size, read its weights, or run it on a phone
 without Apple Intelligence. Its token counts are estimated from characters,
 and the app marks them with a tilde.
 
-## Personas
+## Helpers
 
 The system prompt is the one place the app has a point of view, so it is a
-setting. Beyond "general" the personas are the ones that matter with no
+choice, made from the first screen. The code calls these personas. Beyond
+"Anything" they are the ones that matter with no
 signal: a curious mind for the question you would have searched, a day out
 helper for lists and errands, a homework tutor, roadside
 helper, first aid guide, outdoors and survival, travel
 phrasebook, a calm companion for waiting it out, field notes that turn a
 rambling note into a list, and an electronics tutor. Each prompt is under a
 hundred words, because a 1B model follows a short brief and every word is
-prefilled on every turn. The safety personas open with "call emergency
-services", say what serious looks like, and answer from the bundled guides in
-`Lantern/Guides` rather than from the model's memory; each reply names the
-passages it was given.
+prefilled on every turn. In the three safety helpers the first answer is
+the matching page of a bundled guide (`Lantern/Guides`), word for word and
+before any model loads; the model answers what comes after, with that page in
+front of it. Each reply names the pages it came from, and a tap opens them. In those three the emergency number for the device's
+region sits above the reply, and "One step at a time" walks through the
+guide's own sentences, never the model's version of them: a 1B model asked to
+rewrite a page once turned "raise the limb if that does not hurt" around. The lines to tap after a reply are written in `FollowUps`, not generated.
+
+## The look
+
+One lantern, in daylight and at midnight. It is unlit until a model is on the
+device, fills as one downloads, rests when it is ready and brightens while it
+writes. It is a set of rendered pictures crossfaded, not a live shader, so the
+GPU stays free for the model. Orange only ever means light: the lantern, live
+readings and the current step. The renderer that drew it is in
+`scripts/lantern-art`.
 
 ## What it is not
 
@@ -228,7 +241,7 @@ anything where a wrong answer costs more than a retry.
 
 ```
 Lantern/
-  App/            entry point and a bare working screen (real UI comes last)
+  App/            entry point, windows and menus
   Core/
     Catalog/      the static model list with tiers and KV cost per token
     Device/       the green light: tier, verdict, live memory readings
@@ -237,7 +250,10 @@ Lantern/
     Inference/    the engine actor: load, unload, stream, one-off generation
     Memory/       UIKit memory warnings and the kernel pressure source
     Benchmark/    quick and sustained runs, JSON and CSV output
+    Replies/      steps, follow-ups and emergency numbers, all plain functions
     AppState      the coordinator the UI talks to
+  Design/         colours, type, motion, the lantern and shared controls
+  Features/       Welcome, Home, Chat, Device, History, Personas, Settings
   Model/          conversation and message types
   Persistence/    one JSON file per conversation
 LanternTests/     device gate, catalog, hub parsing, checksums, persistence, CSV

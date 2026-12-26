@@ -27,9 +27,9 @@ struct AddModelView: View {
                 }
                 .disabled(checking || name.trimmingCharacters(in: .whitespaces).isEmpty)
             } header: {
-                Text("Hugging Face model")
+                Text("Its name on Hugging Face")
             } footer: {
-                Text("Lantern runs models in Apple's MLX format, most of them published under mlx-community on huggingface.co. Checking reads the model's public description from Hugging Face, the same request a download starts with. Nothing about you is sent.")
+                Text("It needs to be in Apple's MLX format; most of those are published under mlx-community. Only the model's name is sent to Hugging Face.")
             }
 
             if let problem {
@@ -42,33 +42,26 @@ struct AddModelView: View {
             if let found {
                 let verdict = CustomModelInspector.fits(found, on: app.device)
                 Section {
-                    HStack(spacing: Theme.Space.s) {
-                        StatusLight(verdict: verdict)
-                        Text(found.displayName).font(.body.weight(.semibold))
-                        if found.seesPhotos { Chip(text: "sees photos", systemImage: "eye") }
-                    }
+                    FitWords(verdict: verdict).padding(.vertical, Theme.Space.s)
+                    LabeledContent("Model", value: found.displayName)
                     LabeledContent("Download", value: found.approximateBytes.byteText)
-                    LabeledContent("Parameters", value: String(format: "about %.1f billion", found.parameterBillions))
-                    LabeledContent("Type", value: found.family)
+                    LabeledContent("Size", value: String(format: "%.1f billion", found.parameterBillions))
+                    LabeledContent("Sees photos", value: found.seesPhotos ? "Yes" : "No")
                     LabeledContent("Memory per 1,000 words", value: (found.kvBytesPerToken * 1333).byteText)
-                    switch verdict {
-                    case .go: Text("Fits this \(Platform.device) comfortably.").font(.caption).foregroundStyle(Theme.muted)
-                    case .caution(let why): Text(why).font(.caption).foregroundStyle(Theme.warn)
-                    case .no(let why): Text(why).font(.caption).foregroundStyle(Theme.danger)
-                    }
-                    Button("Add to my models") { add(found) }
-                        .disabled(!verdict.allowsDownload)
-                } header: {
-                    Text("What Lantern found")
                 } footer: {
-                    Text("The sizes are worked out from the model's own description, the same way the built-in models were sized. Replies from a model you add are its publisher's work, not reviewed by Lantern.")
+                    Text("Worked out from the model's own description. Its answers are its maker's work, and Lantern has not reviewed them.")
+                }
+                Section {
+                    Button("Add to my models") { add(found) }
+                        .buttonStyle(WideButtonStyle())
+                        .disabled(!verdict.allowsDownload)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
                 }
             }
         }
         .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .background(Theme.background)
-        .navigationTitle("Add a model")
+        .groupedPage("Add a model")
     }
 
     private func check() {

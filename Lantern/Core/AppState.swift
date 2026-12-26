@@ -54,12 +54,17 @@ final class AppState {
     private(set) var streamingMessageId: UUID?
     /// Seconds the last weight load took, reported with benchmarks.
     private(set) var lastLoadSeconds: Double = 0
-    var persona: Persona = Persona.remembered() {
-        didSet {
-            persona.remember()
-            resetEngineConversation()
-        }
+    /// Who is answering in the chat on screen. Starts as anything-goes: the home
+    /// screen is one tap from every helper, and each chat remembers its own.
+    var persona: Persona = .general {
+        didSet { resetEngineConversation() }
     }
+    /// Writing speed through the current or last reply, four readings a second.
+    private(set) var speedTrace: [Double] = []
+    /// The last finished reply's numbers, for the device screen.
+    private(set) var lastStats: GenerationStats?
+    /// The Mac's side panel of live readings.
+    var showsReadings = false
     private(set) var benchmarkProgress: String?
     private(set) var lastBenchmark: BenchmarkReport?
     /// How full the context window is, refreshed after every turn.
@@ -112,6 +117,11 @@ final class AppState {
         }
     }
 
+    func getPictureModel() {
+        pictures.wifiOnly = store.wifiOnly
+        pictures.install()
+    }
+
     func stopDrawing() {
         drawing?.cancel()
     }
@@ -120,6 +130,27 @@ final class AppState {
     /// has tapped Start once. Deleting every model brings it back.
     private var welcomed = UserDefaults.standard.bool(forKey: "lantern.welcomed")
     var showWelcome: Bool { !isPreview && (!welcomed || (store.installedEntries.isEmpty && !usingApple)) }
+
+    /// Nothing asked yet and no helper picked: the lantern has the screen.
+    var isHome: Bool { current.messages.isEmpty && persona == .general }
+
+    /// What the lantern should be showing right now.
+    var light: LanternLight {
+        if isGenerating { return .bright }
+        if let part = downloadPart(of: selectedEntry) { return .filling(part) }
+        return readyForOffline ? .resting : .unlit
+    }
+
+    /// How much of a model has arrived, or nil when it is not downloading.
+    func downloadPart(of entry: ModelEntry) -> Double? {
+        switch store.status(for: entry) {
+        case .fetchingManifest: 0
+        case .downloading(let written, let total, _): total > 0 ? Double(written) / Double(total) : 0
+        case .waitingForNetwork: 0
+        case .verifying: 1
+        default: nil
+        }
+    }
 
     /// `--preview` on the command line seeds a sample chat so the screens can be
     /// looked at in the simulator, where no model can run.
@@ -132,9 +163,13 @@ final class AppState {
 
     private var reply: Task<Void, Never>?
     private var benchmark: Task<Void, Never>?
-    /// The bundled guides, built once off the main actor. Nil for the first
-    /// moments after launch, in which case a send goes out ungrounded.
-    private var library: GuideLibrary?
+    /// The bundled guides, built once off the main actor. A send waits for
+    /// them: the first question after opening may be the urgent one, and it
+    /// must not go out without its guide.
+    private let library = Task.detached(priority: .userInitiated) { GuideLibrary() }
+
+    /// The same guides, for the screen to show in their own words.
+    private(set) var guides: GuideLibrary?
 
     init(store: ModelStore = ModelStore(), conversations: ConversationStore = ConversationStore()) {
         self.store = store
@@ -145,6 +180,7 @@ final class AppState {
         self.current = Conversation(modelId: entry.id)
         conversations.purgeExpired()
         self.history = conversations.loadAll()
+        self.lastStats = self.history.first?.messages.last { $0.stats != nil }?.stats
         images.purge(keeping: Set(self.history.flatMap { $0.messages.compactMap(\.imageName) }))
         if isPreview { seedPreview() }
         wirePressure()
@@ -157,15 +193,21 @@ final class AppState {
         #if DEBUG
         EngineProbe.runIfRequested(app: self)
         #endif
-        Task.detached(priority: .utility) { [weak self] in
-            let library = GuideLibrary()
-            await MainActor.run { self?.library = library }
+        Task { [weak self, library] in
+            let ready = await library.value
+            self?.guides = ready
         }
+    }
+
+    /// The passages a reply was written from, best match first.
+    func passages(for message: ChatMessage) -> [Passage] {
+        guard let guide = persona.guide, let guides, let titles = message.sources else { return [] }
+        let all = guides.passages(in: guide)
+        return titles.compactMap { title in all.first { $0.title == title } }
     }
 
     #if DEBUG
     private func seedPreview() {
-        persona = .firstAid
         #if targetEnvironment(simulator)
         // The simulator cannot report a real phone, so App Store screenshots use
         // a stand-in 12 GB iPhone. On a real device or a Mac the live reading stays.
@@ -175,28 +217,74 @@ final class AppState {
             gpuName: "Apple A19 Pro GPU", gpuFamily: "Apple 10", hardwareModel: "iPhone18,1")
         #endif
         appleStatus = .available
-        store.seedPreviewInstalled([ModelCatalog.qwen2_5_1_5B, ModelCatalog.llama3_2_1B, ModelCatalog.qwen2VL2B])
-        selectedEntry = ModelCatalog.qwen2_5_1_5B
+        showsReadings = LaunchArguments.has("readings")
+        store.seedPreviewInstalled([ModelCatalog.llama3_2_1B, ModelCatalog.qwen2VL2B])
+        selectedEntry = ModelCatalog.llama3_2_1B
+        switch LaunchArguments.value(for: "screen") {
+        case "download": store.seedPreviewDownload(ModelCatalog.llama3_2_1B, part: 0.41)
+        case "device": store.seedPreviewDownload(ModelCatalog.llama3_2_3B, part: 0.41)
+        case "pick": store.seedPreviewInstalled([ModelCatalog.qwen2VL2B]); store.seedPreviewMissing(ModelCatalog.llama3_2_1B)
+        default: break
+        }
         impact.seedPreview(replies: 214, tokens: 18_930, seconds: 231, characters: 96_400)
         var chat = Conversation(modelId: ModelCatalog.qwen2_5_1_5B.id)
         chat.messages = [
             ChatMessage(role: .user, text: "Someone has a deep cut on their hand that will not stop bleeding."),
-            ChatMessage(role: .assistant, text: "Call emergency services now if the bleeding is heavy or they feel faint.\n\n1. Press hard and directly on the cut with a clean cloth.\n2. Do not lift it to look; add more cloth on top.\n3. Keep pressing for ten minutes and raise the hand.\n4. Watch for pale, cold or faint signs of shock.\n\nIs the cloth soaking through?",
+            ChatMessage(role: .assistant, text: "1. Press hard, directly on the cut. Use a clean cloth.\n2. Do not lift it to look. Add more cloth on top.\n3. Keep pressing for ten minutes. Raise the hand.\n4. Watch for signs of shock. Pale, cold or faint.\n\nIs the cloth soaking through?",
                         stats: GenerationStats(promptTokens: 412, generatedTokens: 78, tokensPerSecond: 81.4, promptSeconds: 0.31, timeToFirstToken: 0.38),
                         sources: ["Severe bleeding", "Shock"]),
-            ChatMessage(role: .user, text: "Yes, a lot."),
-            ChatMessage(role: .assistant, text: "Keep the first cloth in place and add more on top. If the hand is still bleeding heavily after ten minutes of firm pressure, that is an emergency: call now and keep pressing until help arrives.",
-                        stats: GenerationStats(promptTokens: 530, generatedTokens: 44, tokensPerSecond: 83.0, promptSeconds: 0.12, timeToFirstToken: 0.16),
-                        sources: ["Severe bleeding"]),
         ]
         chat.refreshTitle()
-        current = chat
-        history = [chat]
+        chat.persona = .firstAid
+        history = [chat] + Self.previewHistory
+        lastStats = chat.messages.last?.stats
+        speedTrace = [6, 8, 30, 58, 71, 69, 74, 78, 75, 79, 77, 80, 78, 82, 80, 81, 79, 82, 83, 81]
+        switch LaunchArguments.value(for: "scene") {
+        case "chat":
+            current = chat
+            persona = .firstAid
+        case "writing":
+            var open = chat
+            let reply = ChatMessage(role: .assistant, text: "", sources: ["Severe bleeding"])
+            open.messages[1] = reply
+            current = open
+            persona = .firstAid
+            isGenerating = true
+            streamingMessageId = reply.id
+            streamingText = "1. Press hard, directly on the cut. Use a clean cloth.\n2. Do not lift it to look. Add more cloth"
+        case "photo":
+            current = Self.previewHistory[0]
+            persona = .roadside
+        case "helper":
+            persona = .outdoors
+        default: break
+        }
         context = ContextUsage(tokens: 1_204, limit: 8_192)
         live = LiveStats(tokens: 44, elapsed: 0.53, tokensPerSecond: 83.0,
                          memory: MemorySnapshot(mlxActive: 760_000_000, mlxCache: 0, mlxPeak: 790_000_000,
                                                 available: 6_100_000_000, thermalState: .nominal))
     }
+
+    /// A week of chats for the list, one a day old, down to one that goes today.
+    private static let previewHistory: [Conversation] = {
+        let samples: [(String, String, Persona, Double)] = [
+            ("What is this light?", "**That is the engine warning light.**\n\nSteady means you can usually drive gently and have it checked soon. Flashing means pull over somewhere safe and turn the engine off.", .roadside, 0.5),
+            ("Why are sunsets red?", "Sunlight crosses far more air at dusk, and air scatters the blue away first.", .curious, 2.5),
+            ("Tacos for four", "Tortillas, beans, limes, onion, coriander.", .dayOut, 3.5),
+            ("Pharmacy in Spanish", "¿Dónde está la farmacia, por favor?", .travel, 4.5),
+            ("Negative times negative", "Think of it as taking away a debt.", .tutor, 6.5),
+        ]
+        return samples.map { ask, answer, persona, age in
+            let sources: [String]? = persona.guide == nil ? nil : ["Warning lights"]
+            var chat = Conversation(modelId: ModelCatalog.qwen2VL2B.id, messages: [
+                ChatMessage(role: .user, text: ask),
+                ChatMessage(role: .assistant, text: answer, sources: sources),
+            ], createdAt: Date().addingTimeInterval(-age * 86_400))
+            chat.persona = persona
+            chat.refreshTitle()
+            return chat
+        }
+    }()
     #else
     private func seedPreview() {}
     #endif
@@ -296,6 +384,8 @@ final class AppState {
         Task {
             if await engine.loadedEntry == entry { await engine.unload() }
             do { try store.remove(entry) } catch { lastError = error.localizedDescription }
+            // Never leave the light pointing at a model that is gone.
+            if selectedEntry == entry, let other = store.installedEntries.first { select(other) }
             await syncEngineState()
         }
     }
@@ -305,7 +395,9 @@ final class AppState {
     /// The persona's instructions, with the About you notes after them when
     /// there are any. Every engine is told the same thing.
     var instructions: String {
-        guard let block = profile.promptBlock else { return persona.instructions }
+        // A small model told a name next to a guide starts writing lines for
+        // that person, so the safety helpers are not given it.
+        guard let block = profile.promptBlock(naming: persona.guide == nil) else { return persona.instructions }
         return persona.instructions + "\n\n" + block
     }
 
@@ -354,7 +446,7 @@ final class AppState {
         try await engine.load(selectedEntry, from: store.directory(for: selectedEntry), tier: device.tier)
         lastLoadSeconds = Self.seconds(ContinuousClock.now - started)
         unloadedByPressure = false
-        try await engine.beginConversation(instructions: instructions, history: settledHistory, pictureURL: pictureURL)
+        try await engine.beginConversation(instructions: instructions, history: settledHistory, pictureURL: pictureURL, steady: persona.guide != nil)
         await syncEngineState()
     }
 
@@ -383,29 +475,50 @@ final class AppState {
 
     // MARK: Conversations
 
-    func newConversation() {
-        reply?.cancel()
+    /// A fresh chat with the same helper, or with the one given.
+    func newConversation(with helper: Persona? = nil) {
+        leaveChat()
         current = Conversation(modelId: selectedEntry.id)
         fact = Facts.random()
-        resetEngineConversation()
+        if let helper, helper != persona { persona = helper } else { resetEngineConversation() }
+    }
+
+    /// Back to the lantern.
+    func goHome() { newConversation(with: .general) }
+
+    /// Stop writing, keeping what has arrived so far with the chat it belongs to.
+    private func leaveChat() {
+        lastError = nil
+        guard let id = streamingMessageId else { return }
+        reply?.cancel()
+        Task { await engine.cancelGeneration() }
+        if let partial = streamingText, !partial.isEmpty {
+            update(id) { $0.text = partial }
+        } else {
+            current.messages.removeAll { $0.id == id }
+        }
+        persist()
+        streamingMessageId = nil
+        streamingText = nil
     }
 
     /// Everything in history, including the chat on screen.
     func deleteAllConversations() {
-        reply?.cancel()
+        leaveChat()
         for conversation in history { try? conversations.delete(conversation.id) }
         history.removeAll()
         images.purge(keeping: [])
-        current = Conversation(modelId: selectedEntry.id)
-        fact = Facts.random()
-        resetEngineConversation()
+        goHome()
     }
 
     func open(_ conversation: Conversation) {
-        reply?.cancel()
+        guard conversation.id != current.id else { return }
+        leaveChat()
         current = conversation
-        if let entry = ModelCatalog.entry(id: conversation.modelId) { selectedEntry = entry }
-        resetEngineConversation()
+        // Carry on with the model it was started with, if that is still here.
+        if let entry = ModelCatalog.entry(id: conversation.modelId), store.installedModel(for: entry) != nil { selectedEntry = entry }
+        let helper = conversation.persona ?? .general
+        if helper != persona { persona = helper } else { resetEngineConversation() }
     }
 
     /// Point the engine at the conversation on screen. Cheap: the KV cache is
@@ -416,13 +529,14 @@ final class AppState {
         Task {
             await apple.beginConversation(instructions: instructions, history: messages)
             if await engine.loadedEntry == selectedEntry {
-                try? await engine.beginConversation(instructions: instructions, history: messages, pictureURL: pictureURL)
+                try? await engine.beginConversation(instructions: instructions, history: messages, pictureURL: pictureURL, steady: persona.guide != nil)
             }
             await engine.dropContext()
         }
     }
 
     func delete(_ conversation: Conversation) {
+        if current.id == conversation.id { leaveChat() }
         try? conversations.delete(conversation.id)
         for name in conversation.messages.compactMap(\.imageName) { images.delete(name) }
         history.removeAll { $0.id == conversation.id }
@@ -430,6 +544,7 @@ final class AppState {
     }
 
     private func persist() {
+        current.persona = persona
         current.updatedAt = Date()
         current.refreshTitle()
         try? conversations.save(current)
@@ -451,7 +566,7 @@ final class AppState {
             // A picture needs a model that can see. Switch to one if the
             // selected model cannot, or say so if none is on the phone.
             guard let vision = visionEntry else {
-                lastError = "Download a model that sees photos (Settings, Models) to ask about a picture."
+                lastError = "No model here sees photos yet. Get one under This \(Platform.product)."
                 return
             }
             if vision != selectedEntry { select(vision) }
@@ -475,6 +590,10 @@ final class AppState {
         streamingText = ""
         let guide = persona.guide
         let library = library
+        let asked = current.messages.filter { $0.role == .user }.map(\.text).dropLast()
+        let opened = Set(current.messages.compactMap { $0.sources?.first })
+        let chat = current.id
+        speedTrace = []
 
         reply = Task {
             defer {
@@ -484,22 +603,43 @@ final class AppState {
                 streamingMessageId = nil
             }
             do {
+                // Grounding: the safety helpers answer from the bundled guide.
+                // Retrieval is a few milliseconds of BM25 plus one sentence
+                // embedding, off the main actor.
+                var hits: [RetrievedPassage] = []
+                if let guide {
+                    let library = await library.value
+                    let query = GuideLibrary.query(for: prompt, after: asked)
+                    hits = await Task.detached { library.retrieve(query, in: guide) }.value
+                    try Task.checkCancellation()
+                    if !hits.isEmpty { update(assistant.id) { $0.sources = hits.map(\.passage.title) } }
+                }
+                // The first time a page clearly fits, the page is the answer,
+                // before any model loads. A 1B model copies it well most of the
+                // time, and most of the time is not enough for CPR. The model
+                // answers what comes after.
+                if imageURL == nil, let best = hits.first, best.score >= GuideLibrary.clearMatch,
+                   !opened.contains(best.passage.title) {
+                    update(assistant.id) { $0.text = ReplyBlocks.numbered(fromGuide: best.passage.text) }
+                    streamingMessageId = nil
+                    persist()
+                    resetEngineConversation()
+                    return
+                }
                 try await ensureLoaded()
                 // Near the end of the window, fold the older turns into a summary
                 // first, so the person does not have to start a new chat.
                 if let context, context.isCritical {
                     await compactNow()
                 }
-                // Grounding: the safety personas answer from the bundled guide.
-                // Retrieval is a few milliseconds of BM25 plus one sentence
-                // embedding, off the main actor.
-                let question = prompt
-                var modelPrompt = question
-                if let guide, let library {
-                    let hits = await Task.detached { library.retrieve(question, in: guide) }.value
-                    if !hits.isEmpty {
-                        modelPrompt = GuideLibrary.groundedPrompt(question: prompt, passages: hits)
-                        update(assistant.id) { $0.sources = hits.map(\.passage.title) }
+                var modelPrompt = prompt
+                if guide != nil {
+                    if hits.isEmpty {
+                        modelPrompt = GuideLibrary.uncoveredPrompt(question: prompt)
+                    } else {
+                        // The best page only. Given three, a small model reads
+                        // all of them out; the others stay a tap away.
+                        modelPrompt = GuideLibrary.groundedPrompt(question: prompt, passages: Array(hits.prefix(1)))
                     }
                 }
                 var buffer = ""
@@ -507,6 +647,7 @@ final class AppState {
                 let started = ContinuousClock.now
                 var lastText = started
                 var lastLive = started
+                var lastTokens = 0
                 live = LiveStats(tokens: 0, elapsed: 0, tokensPerSecond: 0, memory: await Self.snapshotOffMain())
                 let events = usingApple ? await apple.stream(modelPrompt) : await engine.stream(modelPrompt, imageURL: imageURL)
                 for try await event in events {
@@ -531,24 +672,34 @@ final class AppState {
                                 elapsed: elapsed,
                                 tokensPerSecond: elapsed > 0 ? Double(tokens) / elapsed : 0,
                                 memory: memory)
+                            let gap = Self.seconds(now - lastLive)
+                            if gap > 0 { speedTrace.append(Double(tokens - lastTokens) / gap) }
+                            lastTokens = tokens
                             lastLive = now
                         }
                     case .finished(let stats):
                         update(assistant.id) { $0.text = buffer; $0.stats = stats }
+                        lastStats = stats
                         impact.record(stats: stats, promptCharacters: prompt.count + buffer.count)
                     }
                 }
                 update(assistant.id) { $0.text = buffer }
             } catch is CancellationError {
                 // Stopped by the user or by a pressure unload; keep what arrived.
-                if let partial = streamingText { update(assistant.id) { $0.text = partial } }
+                // Stopped before the first word: take the empty reply away.
+                if let partial = streamingText, !partial.isEmpty {
+                    update(assistant.id) { $0.text = partial }
+                } else {
+                    current.messages.removeAll { $0.id == assistant.id && $0.text.isEmpty }
+                }
             } catch {
-                lastError = error.localizedDescription
+                if current.id == chat { lastError = error.localizedDescription }
                 update(assistant.id) { message in
                     if message.text.isEmpty { message.text = "(no reply: \(error.localizedDescription))" }
                 }
             }
-            persist()
+            // The person may have moved to another chat; leaveChat saved this one.
+            if current.id == chat { persist() }
             await syncEngineState()
         }
     }
@@ -560,8 +711,8 @@ final class AppState {
 
     /// Text for one message's stats line: Apple's numbers are estimates.
     static func statsLine(_ stats: GenerationStats) -> String {
-        let prefix = stats.estimated == true ? "~" : ""
-        return String(format: "%@%.0f tok/s · %@%d tokens · %.2fs to first", prefix, stats.tokensPerSecond, prefix, stats.generatedTokens, stats.timeToFirstToken)
+        let prefix = stats.estimated == true ? "About " : ""
+        return String(format: "%@%.0f tokens a second, %d tokens, first after %.1f s", prefix, stats.tokensPerSecond, stats.generatedTokens, stats.timeToFirstToken)
     }
 
     // MARK: Compaction
@@ -672,7 +823,7 @@ final class AppState {
                 lastBenchmark = report
                 benchmarks[kind] = report
                 // The benchmark's sessions were throwaway; put the conversation back.
-                try await engine.beginConversation(instructions: instructions, history: settledHistory, pictureURL: pictureURL)
+                try await engine.beginConversation(instructions: instructions, history: settledHistory, pictureURL: pictureURL, steady: persona.guide != nil)
             } catch is CancellationError {
                 // Stopped by the user.
             } catch {

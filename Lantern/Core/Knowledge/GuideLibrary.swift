@@ -63,6 +63,7 @@ nonisolated final class GuideLibrary: Sendable {
             // count three times.
             let titleTerms = Self.terms(in: passage.title)
             let terms = titleTerms + titleTerms + titleTerms + Self.terms(in: passage.text)
+                + Self.terms(in: GuideWords.words(for: passage) + ". " + GuideWords.words(for: passage))
             var frequency: [String: Int] = [:]
             for term in terms { frequency[term, default: 0] += 1 }
             for term in frequency.keys { documentFrequency[term, default: 0] += 1 }
@@ -142,7 +143,9 @@ nonisolated final class GuideLibrary: Sendable {
 
         var scored: [RetrievedPassage] = []
         for (offset, index) in indices.enumerated() {
-            let lexicalScore = maxLexical > 0 ? lexical[offset] / maxLexical : 0
+            // Against a floor, so that one weak word in common does not count
+            // as a perfect match just because nothing else matched better.
+            let lexicalScore = lexical[offset] / max(maxLexical, Self.confidentMatch)
             var semanticScore = 0.0
             if let queryVector, let vector = vectors[index] {
                 semanticScore = max(0, Self.cosine(queryVector, vector))
@@ -155,22 +158,45 @@ nonisolated final class GuideLibrary: Sendable {
         return Array(scored.sorted { $0.score > $1.score }.prefix(limit))
     }
 
+    /// What to look up. "Yes" or "It is getting worse" says nothing on its own,
+    /// so a short reply is looked up together with the last full question.
+    static func query(for prompt: String, after earlier: some BidirectionalCollection<String>) -> String {
+        func isShort(_ text: String) -> Bool { text.split(whereSeparator: \.isWhitespace).count <= 5 }
+        guard isShort(prompt), let last = earlier.last(where: { !isShort($0) }) ?? earlier.first else { return prompt }
+        return last + " " + prompt
+    }
+
+    /// When no page matches: say that first, so nobody takes a guess for the guide.
+    static func uncoveredPrompt(question: String) -> String {
+        question + "\n\n(The written guide has no page on this. If this is a question for the guide, say so in your first sentence, keep to general safety, and tell the person to call emergency services if it is urgent.)"
+    }
+
     /// The prompt the model actually sees for a grounded persona: the passages,
     /// then the question. The instruction to stay inside the passages is here
     /// rather than in the persona so it sits next to the text it refers to.
     static func groundedPrompt(question: String, passages: [RetrievedPassage]) -> String {
         guard !passages.isEmpty else { return question }
-        var lines: [String] = []
-        lines.append("Answer using only the guide passages below. If they do not cover the situation, say so and tell the person to call emergency services.")
-        lines.append("")
-        for retrieved in passages {
+        var lines = ["The guide says:", ""]
+        for (index, retrieved) in passages.enumerated() {
             lines.append("[Guide: \(retrieved.passage.title)]")
-            lines.append(retrieved.passage.text)
+            if index == 0 {
+                // Already numbered, so a small model copies instead of rewriting.
+                lines += ReplyBlocks.steps(fromGuide: retrieved.passage.text).map { "\($0.number). \($0.sentence)" }
+            } else {
+                lines.append(retrieved.passage.text)
+            }
             lines.append("")
         }
         lines.append("Question: \(question)")
+        lines.append("Answer from the guide only. Copy the numbered steps that help, word for word, in order, then stop. If the guide does not cover it, say so and tell the person to call emergency services.")
         return lines.joined(separator: "\n")
     }
+
+    /// About what one telling word, like "choking", scores by itself.
+    static let confidentMatch = 4.0
+
+    /// From here up, the page is shown as the answer.
+    static let clearMatch = 0.5
 
     // MARK: Scoring
 
@@ -219,16 +245,28 @@ nonisolated final class GuideLibrary: Sendable {
         "do", "does", "did", "not", "no", "so", "as", "by", "from", "up", "down", "out", "into",
         "what", "when", "where", "how", "why", "which", "who", "can", "could", "should", "would",
         "will", "just", "now", "then", "than", "there", "here", "have", "has", "had", "am", "get",
+        "make", "someone", "something", "person", "people", "friend", "keep", "think", "got", "getting", "going",
+        "coming", "need", "want", "know", "mean", "cannot", "off", "very",
     ]
 
     /// Lowercased words minus stopwords, lightly stemmed so "bleeding" meets
     /// "bleed" and "tyres" meets "tyre".
     static func terms(in text: String) -> [String] {
-        text.lowercased()
+        let words = text.lowercased()
+            .replacingOccurrences(of: "\u{2019}", with: "'")
+            .replacingOccurrences(of: "n't", with: " not")
             .split { !$0.isLetter && !$0.isNumber }
             .map(String.init)
-            .filter { $0.count > 1 && !stopwords.contains($0) }
-            .map(stem)
+        var terms = words.filter { $0.count > 1 && !stopwords.contains($0) }.map(stem)
+        // Whether someone is breathing decides between two opposite pages, so
+        // "not breathing" is a word of its own.
+        for (index, word) in words.enumerated() where word.hasPrefix("breath") {
+            if words[max(0, index - 2) ..< index].contains(where: ["not", "no", "stopped", "cannot", "without"].contains) {
+                terms.removeAll { $0 == stem(word) }
+                terms += ["notbreathing", "notbreathing"]
+            }
+        }
+        return terms
     }
 
     static func stem(_ word: String) -> String {
@@ -240,6 +278,9 @@ nonisolated final class GuideLibrary: Sendable {
         }
         if word.hasSuffix("ing"), word.count > 5 { word = String(word.dropLast(3)) }
         else if word.hasSuffix("ed"), word.count > 4 { word = String(word.dropLast(2)) }
+        else { return word }
+        // "skidding" to "skid", but "falling" stays "fall".
+        if let last = word.last, word.dropLast().last == last, !"lsz".contains(last) { word.removeLast() }
         return word
     }
 }
