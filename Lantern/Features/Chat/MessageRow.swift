@@ -72,7 +72,7 @@ private struct Reply: View {
                         Button("Copy picture", systemImage: "doc.on.doc") { Clipboard.copy(picture) }
                     }
             }
-            ReplyText(text: text)
+            ReplyText(text: text, isStreaming: isStreaming)
                 .contextMenu { if !isStreaming { MessageMenu(text: text, stats: message.stats) } }
             if !isStreaming {
                 let passages = app.passages(for: message)
@@ -169,21 +169,24 @@ struct GuidePages: View {
     }
 }
 
-private struct ReplyText: View {
+struct ReplyText: View {
     let text: String
+    var isStreaming = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.page) {
-            ForEach(Array(ReplyBlocks.parse(text).enumerated()), id: \.offset) { _, block in
+            let blocks = isStreaming ? ReplyBlocks.parse(writing: text) : ReplyBlocks.parse(text)
+            ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                let isGrowing = isStreaming && index == blocks.count - 1
                 switch block {
                 case .text(let words):
-                    Text(MarkdownLite.attributed(words))
+                    growing(words, isGrowing)
                         .font(Theme.Face.text)
                         .lineSpacing(5)
                         .foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 case .step(let step):
-                    StepRow(step: step)
+                    StepRow(step: step, isGrowing: isGrowing)
                 }
             }
         }
@@ -191,8 +194,17 @@ private struct ReplyText: View {
     }
 }
 
+/// Text that more words may join. The system moves a word down so that a last
+/// line never holds just one, then moves it back when the next arrives. Hard
+/// spaces after the last word keep that line full until the reply is done.
+private func growing(_ words: String, _ isGrowing: Bool) -> Text {
+    let text = MarkdownLite.attributed(words)
+    return Text(isGrowing ? text + AttributedString(String(repeating: "\u{A0}", count: 30)) : text)
+}
+
 private struct StepRow: View {
     let step: ReplyStep
+    let isGrowing: Bool
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
@@ -203,12 +215,12 @@ private struct StepRow: View {
                 .frame(minWidth: 18, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 if !step.head.isEmpty {
-                    Text(MarkdownLite.attributed(step.head))
+                    growing(step.head, isGrowing && step.detail.isEmpty)
                         .font(Theme.Face.step.weight(.semibold))
                         .foregroundStyle(Theme.ink)
                 }
                 if !step.detail.isEmpty {
-                    Text(MarkdownLite.attributed(step.detail))
+                    growing(step.detail, isGrowing)
                         .font(Theme.Face.text)
                         .foregroundStyle(step.head.isEmpty ? Theme.ink : Theme.muted)
                 }

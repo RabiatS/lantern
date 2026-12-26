@@ -14,6 +14,12 @@ struct ChatTranscript: View {
         return messages[messages.count - 2].id
     }
 
+    /// The anchor matters: without one the system also scrolls sideways, to
+    /// bring the marker to the screen's edge, and the page loses its margin.
+    private func toBottom(_ proxy: ScrollViewProxy) {
+        proxy.scrollTo("bottom", anchor: .bottom)
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
@@ -43,12 +49,12 @@ struct ChatTranscript: View {
             .scrollDismissesKeyboard(.interactively)
             #endif
             .softEdges()
-            .onAppear { proxy.scrollTo("bottom") }
-            .onChange(of: app.current.id) { proxy.scrollTo("bottom") }
+            .onAppear { toBottom(proxy) }
+            .onChange(of: app.current.id) { toBottom(proxy) }
             .onChange(of: app.current.messages.count) {
-                withAnimation(Theme.Motion.settle) { proxy.scrollTo("bottom") }
+                withAnimation(Theme.Motion.settle) { toBottom(proxy) }
             }
-            .onChange(of: app.streamingText) { proxy.scrollTo("bottom") }
+            .onChange(of: app.streamingText) { toBottom(proxy) }
             .onChange(of: app.isBusy) {
                 withAnimation(Theme.Motion.settle) {
                     // A guide page arrives whole, so start at its first step.
@@ -56,12 +62,12 @@ struct ChatTranscript: View {
                     if !app.isBusy, let question = guidePageQuestion {
                         proxy.scrollTo(question, anchor: .top)
                     } else {
-                        proxy.scrollTo("bottom")
+                        toBottom(proxy)
                     }
                 }
             }
             // Only as it rises: going down must not move a page being read.
-            .onChange(of: keyboardHeight) { old, new in if new > old { proxy.scrollTo("bottom") } }
+            .onChange(of: keyboardHeight) { old, new in if new > old { toBottom(proxy) } }
         }
     }
 }

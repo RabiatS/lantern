@@ -52,6 +52,65 @@ nonisolated enum ReplyBlocks {
         return blocks
     }
 
+    /// A reply still being written, holding back whatever the next few letters
+    /// could change, so words already on the screen stay where they are: half a
+    /// word, a list mark with nothing after it, and the opening of a step until
+    /// it is clear whether it is a headline.
+    static func parse(writing text: String) -> [ReplyBlock] {
+        let shown = settled(text)
+        var blocks = parse(shown)
+        guard let last = blocks.last else { return blocks }
+        switch last {
+        case .text(let words):
+            blocks[blocks.count - 1] = .text(closingMarks(words))
+        case .step(let step):
+            let line = shown.split(separator: "\n", omittingEmptySubsequences: false).last.map(String.init) ?? ""
+            if let item = numbered(line), !isDecided(item.text, line: line) {
+                blocks[blocks.count - 1] = .step(ReplyStep(number: step.number, head: "", detail: ""))
+            }
+        }
+        return blocks
+    }
+
+    /// The text up to its last whole word, without a trailing bare list mark.
+    private static func settled(_ text: String) -> String {
+        let tail = text.reversed().prefix { !$0.isWhitespace }.count
+        let fragment = text.suffix(tail)
+        // Chinese, Japanese and Thai have no spaces to wait for.
+        let spaced = fragment.unicodeScalars.allSatisfy { $0.value < 0x0E00 }
+        var shown = spaced ? String(text.dropLast(tail)) : text
+        let lineStart = shown.lastIndex(of: "\n").map { shown.index(after: $0) } ?? shown.startIndex
+        let line = shown[lineStart...].trimmingCharacters(in: .whitespaces)
+        let isMark = !line.isEmpty && (line.allSatisfy { "-*#".contains($0) }
+            || (line.count <= 3 && line.first!.isNumber && ".)".contains(line.last!)))
+        if isMark { shown = String(shown[..<lineStart]) }
+        return shown
+    }
+
+    /// Whether more words could still change how a step's opening is drawn.
+    private static func isDecided(_ words: String, line: String) -> Bool {
+        if tidy(words).count > longestHead { return true }
+        if words.hasPrefix("**") { return words.dropFirst(2).contains("**") }
+        return !split(line.hasSuffix(" ") ? words + " " : words).detail.isEmpty || endsHead(words)
+    }
+
+    /// The headline is complete and only its explanation is still to come.
+    private static func endsHead(_ words: String) -> Bool {
+        words.count > 3 && ".:;".contains(words.last!)
+    }
+
+    /// Close bold and code that the reply has opened but not finished, so the
+    /// marks never show and then vanish.
+    private static func closingMarks(_ words: String) -> String {
+        var words = words
+        for mark in ["**", "`"] where !words.contains("```") {
+            guard words.components(separatedBy: mark).count.isMultiple(of: 2) else { continue }
+            words = words.trimmingCharacters(in: .whitespacesAndNewlines)
+            words = words.hasSuffix(mark) ? String(words.dropLast(mark.count)) : words + mark
+        }
+        return words
+    }
+
     /// The steps of a reply, when it has enough of them to walk through.
     static func steps(in text: String) -> [ReplyStep] {
         let steps = parse(text).compactMap { block -> ReplyStep? in
@@ -106,11 +165,15 @@ nonisolated enum ReplyBlocks {
             return (tidy(String(head)), tidy(String(detail)))
         }
         let plain = tidy(text)
-        for mark in [". ", ": ", "; "] {
-            guard let range = plain.range(of: mark) else { continue }
-            let head = String(plain[..<range.lowerBound])
-            guard head.count <= longestHead, head.count > 2 else { continue }
-            return (mark == ". " ? head + "." : head, capitalised(String(plain[range.upperBound...])))
+        // The earliest mark wins, so a headline does not change as more arrives.
+        let breaks = [". ", ": ", "; "].compactMap { mark -> (mark: String, range: Range<String.Index>)? in
+            guard let range = plain.range(of: mark) else { return nil }
+            let length = plain.distance(from: plain.startIndex, to: range.lowerBound)
+            return length > 2 && length <= longestHead ? (mark, range) : nil
+        }
+        if let first = breaks.min(by: { $0.range.lowerBound < $1.range.lowerBound }) {
+            let head = String(plain[..<first.range.lowerBound])
+            return (first.mark == ". " ? head + "." : head, capitalised(String(plain[first.range.upperBound...])))
         }
         return plain.count <= longestHead ? (plain, "") : ("", plain)
     }

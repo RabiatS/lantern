@@ -43,6 +43,8 @@ struct ChatView: View {
                 .ignoresSafeArea()
             }
             .ignoresSafeArea(.keyboard, edges: .bottom)
+            // Tapping a line to ask it puts the keyboard away, as sending does.
+            .onChange(of: app.current.messages.count) { old, new in if new > old { composing = false } }
             .onAppear { keyboard.start() }
             .onDisappear { keyboard.stop() }
             .toolbar { toolbar(isHome: isHome) }

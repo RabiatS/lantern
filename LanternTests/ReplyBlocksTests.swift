@@ -42,6 +42,29 @@ struct ReplyBlocksTests {
     }
 }
 
+struct WritingTests {
+    @Test func halfWordsAndBareMarksWait() {
+        #expect(ReplyBlocks.parse(writing: "Keep pres") == [.text("Keep")])
+        #expect(ReplyBlocks.parse(writing: "Try:\n\n1. ") == [.text("Try:")])
+        #expect(ReplyBlocks.parse(writing: "Try:\n\n- ") == [.text("Try:")])
+        #expect(ReplyBlocks.parse(writing: "It was **very good** and **quite ") == [.text("It was **very good** and **quite**")])
+    }
+
+    @Test func aStepWaitsUntilItsOpeningIsSettled() {
+        #expect(ReplyBlocks.parse(writing: "1. Press hard ") == [.step(ReplyStep(number: 1, head: "", detail: ""))])
+        #expect(ReplyBlocks.parse(writing: "1. Press hard. Use ") == [.step(ReplyStep(number: 1, head: "Press hard.", detail: "Use"))])
+        #expect(ReplyBlocks.parse(writing: "1. Press hard\n") == [.step(ReplyStep(number: 1, head: "Press hard", detail: ""))])
+    }
+
+    @Test func writingWithoutSpacesStillAppears() {
+        #expect(ReplyBlocks.parse(writing: "傷口を強く押さえて") == [.text("傷口を強く押さえて")])
+    }
+
+    @Test func aHeadlineDoesNotChangeAsMoreArrives() {
+        #expect(ReplyBlocks.split("Shelter: get out of the wind. Then rest").head == "Shelter")
+    }
+}
+
 struct FollowUpTests {
     @Test func aYesOrNoQuestionGetsAnswersToTap() {
         #expect(FollowUps.after("Keep pressing.\n\nIs the cloth soaking through?", persona: .firstAid).first == "Yes")

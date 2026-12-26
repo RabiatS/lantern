@@ -265,6 +265,17 @@ final class AppState {
                                                 available: 6_100_000_000, thermalState: .nominal))
     }
 
+    /// Show a reply part way through being written, for the layout tests.
+    func seedPreviewWriting(_ text: String) {
+        if streamingMessageId == nil {
+            let reply = ChatMessage(role: .assistant, text: "")
+            current.messages = [ChatMessage(role: .user, text: "Explain it more simply"), reply]
+            isGenerating = true
+            streamingMessageId = reply.id
+        }
+        streamingText = text
+    }
+
     /// A week of chats for the list, one a day old, down to one that goes today.
     private static let previewHistory: [Conversation] = {
         let samples: [(String, String, Persona, Double)] = [
