@@ -73,7 +73,11 @@ struct Composer: View {
                 Task { await dictation.finish() }
             }
         }
-        .onChange(of: scenePhase) { if scenePhase == .background { Task { await dictation.finish() } } }
+        .onChange(of: scenePhase) { 
+            guard scenePhase == .background else { return }
+            app.speaker.stop()
+            Task { await dictation.finish() }
+        }
         .onDisappear { Task { await dictation.finish() } }
         .sensoryFeedback(.impact(weight: .light), trigger: dictation.isOn)
         .alert("Speaking is not available", isPresented: Binding(get: { dictation.problem != nil }, set: { if !$0 { dictation.problem = nil } }), presenting: dictation.problem) { problem in
@@ -124,6 +128,8 @@ struct Composer: View {
             if isOn {
                 Task { await dictation.finish() }
             } else {
+                // It must not hear itself.
+                app.speaker.stop()
                 typed = draft
                 dictation.start()
             }

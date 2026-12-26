@@ -59,6 +59,28 @@ private extension View {
     }
 }
 
+/// Starts and stops a voice. Orange while it speaks, like everything live.
+struct ReadAloudButton: View {
+    let isReading: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: isReading ? "stop.fill" : "speaker.wave.2")
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(minWidth: 24)
+                Text(isReading ? "Stop" : "Read aloud")
+            }
+            .font(Theme.Face.text.weight(.medium))
+            .foregroundStyle(isReading ? Theme.flameText : Theme.ink)
+            .frame(minHeight: 44)
+        }
+        .buttonStyle(RowButtonStyle())
+        .accessibilityLabel(isReading ? "Stop reading" : "Read aloud")
+    }
+}
+
 /// The thin line above a row.
 struct Hairline: View {
     var body: some View {

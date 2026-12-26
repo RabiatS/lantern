@@ -9,6 +9,12 @@ struct StepView: View {
     var origin: String?
     var offersCall = false
     @State private var index = 0
+    /// Each step is spoken as it comes up. It waits for "Next step" and never
+    /// moves on by itself: only the person knows when a step is done.
+    @State private var speaks = false
+    @State private var readingId = UUID()
+    @Environment(AppState.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -43,6 +49,10 @@ struct StepView: View {
             .ignoresSafeArea()
         }
         .sensoryFeedback(.selection, trigger: index)
+        .onAppear { app.speaker.stop() }
+        .onDisappear { app.speaker.stop() }
+        .onChange(of: index) { if speaks { speak() } }
+        .onChange(of: scenePhase) { if scenePhase == .background { app.speaker.stop() } }
         #if os(iOS)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -66,6 +76,20 @@ struct StepView: View {
                 .keyboardShortcut(.cancelAction)
                 .accessibilityLabel("Close")
                 Spacer()
+                Button { toggleSpeech() } label: {
+                    Image(systemName: speaks ? "speaker.wave.2.fill" : "speaker.wave.2")
+                        .font(Theme.Face.text.weight(.semibold))
+                        .foregroundStyle(speaks ? Theme.flameText : Theme.ink)
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 44, height: 44)
+                        .controlGlass(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Read each step aloud")
+                .accessibilityAddTraits(speaks ? .isSelected : [])
+                #if os(macOS)
+                .help("Read each step aloud")
+                #endif
             }
         }
     }
@@ -115,6 +139,15 @@ struct StepView: View {
             .buttonStyle(WideButtonStyle())
             .keyboardShortcut(.defaultAction)
         }
+    }
+
+    private func toggleSpeech() {
+        speaks.toggle()
+        if speaks { speak() } else { app.speaker.stop() }
+    }
+
+    private func speak() {
+        app.speaker.read([SpokenReply.line(for: step, number: index + 1)], as: readingId)
     }
 
     private func move(to next: Int) {

@@ -179,6 +179,8 @@ enum EngineProbe {
         var turns: [(String, URL?)] = [(question, image)]
         if let follow = LaunchArguments.value(for: "follow") { turns.append((follow, nil)) }
         if let follow = LaunchArguments.value(for: "follow2") { turns.append((follow, nil)) }
+        // Many turns at once, split on "|", to see where a long chat goes wrong.
+        if let more = LaunchArguments.value(for: "then") { turns += more.split(separator: "|").map { (String($0), nil) } }
         for (prompt, picture) in turns {
             if let picture, let source = CGImageSourceCreateWithURL(picture as CFURL, nil) {
                 app.pendingImage = CGImageSourceCreateImageAtIndex(source, 0, nil)

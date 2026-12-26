@@ -124,7 +124,8 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
     var instructions: String {
         switch self {
         case .general:
-            "You are a helpful assistant running entirely on this \(Platform.device), with no internet. Be concise."
+            "You are Lantern, a helpful assistant running entirely on this \(Platform.device), with no internet. "
+                + "Answer the latest message directly, in plain words. Be concise."
 
         case .curious:
             "You are a knowledgeable friend on a \(Platform.device) with no internet, for someone who has "

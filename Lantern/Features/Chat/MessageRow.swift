@@ -30,6 +30,7 @@ private struct QuestionBubble: View {
     @Environment(AppState.self) private var app
     let text: String
     let picture: CGImage?
+    @State private var selecting = false
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
@@ -45,7 +46,8 @@ private struct QuestionBubble: View {
                 .padding(.vertical, 11)
                 .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.Radius.bubble, style: .continuous))
                 .selectableOnMac()
-                .contextMenu { MessageMenu(text: text, stats: nil) }
+                .contextMenu { MessageMenu(text: text, stats: nil) { selecting = true } }
+                .selectSheet(isPresented: $selecting, text: text)
         }
         .padding(.leading, 64)
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -61,6 +63,9 @@ private struct Reply: View {
     let isStreaming: Bool
     @State private var showSteps = false
     @State private var showGuide = false
+    @State private var selecting = false
+    @State private var sharing = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
@@ -73,27 +78,57 @@ private struct Reply: View {
                     }
             }
             ReplyText(text: text, isStreaming: isStreaming)
-                .contextMenu { if !isStreaming { MessageMenu(text: text, stats: message.stats) } }
+                // The gaps between lines count too when it is held.
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                // Lifted by a hold, it is a solid sheet, not words over words.
+                .padding(Theme.Space.m)
+                .background(isStreaming ? .clear : Theme.background)
+                .liftedShape()
+                .padding(-Theme.Space.m)
+                .contextMenu { if !isStreaming { MessageMenu(text: text, stats: message.stats, readAloud: readAloud, share: { sharing = true }) { selecting = true } } }
+                .selectSheet(isPresented: $selecting, text: text)
+                .sheet(isPresented: $sharing) { ShareAnswerView(answer: sharedAnswer) }
             if !isStreaming {
                 let passages = app.passages(for: message)
                 // Beside a guide, the steps are the guide's own sentences.
                 let steps = passages.first.map { ReplyBlocks.steps(fromGuide: $0.text) }
                     ?? (app.persona.guide == nil ? ReplyBlocks.steps(in: text) : [])
-                if steps.count > 1 {
-                    Button { showSteps = true } label: {
-                        HStack(spacing: 6) {
-                            Text("One step at a time")
-                            Image(systemName: "chevron.right").font(Theme.Face.fine.weight(.bold))
+                if steps.count > 1 || app.current.messages.last?.id == message.id {
+                    let row = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                        : AnyLayout(HStackLayout(spacing: Theme.Space.page))
+                    row {
+                        if steps.count > 1 {
+                            Button { showSteps = true } label: {
+                                HStack(spacing: 6) {
+                                    Text("One step at a time")
+                                    Image(systemName: "chevron.right").font(Theme.Face.fine.weight(.bold))
+                                }
+                                .font(Theme.Face.text.weight(.semibold))
+                                .foregroundStyle(Theme.ink)
+                                .frame(minHeight: 44)
+                            }
+                            .buttonStyle(RowButtonStyle())
+                            .stepCover(isPresented: $showSteps) {
+                                StepView(title: passages.first?.title ?? app.persona.title, steps: steps,
+                                         origin: passages.isEmpty ? nil : "From the guide",
+                                         offersCall: Emergency.reason(for: app.persona) != nil)
+                            }
                         }
-                        .font(Theme.Face.text.weight(.semibold))
-                        .foregroundStyle(Theme.ink)
-                        .frame(minHeight: 44)
-                    }
-                    .buttonStyle(RowButtonStyle())
-                    .stepCover(isPresented: $showSteps) {
-                        StepView(title: passages.first?.title ?? app.persona.title, steps: steps,
-                                 origin: passages.isEmpty ? nil : "From the guide",
-                                 offersCall: Emergency.reason(for: app.persona) != nil)
+                        if !SpokenReply.lines(of: text).isEmpty {
+                            ReadAloudButton(isReading: app.speaker.reading == message.id) { readAloud() }
+                            // At the edge, so it stays put when "Read aloud" becomes "Stop".
+                            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                            Button { sharing = true } label: {
+                                Image(systemName: "square.and.arrow.up")
+                                    .font(Theme.Face.text.weight(.medium))
+                                    .foregroundStyle(Theme.ink)
+                                    .frame(minWidth: 44, minHeight: 44)
+                            }
+                            .buttonStyle(RowButtonStyle())
+                            .accessibilityLabel("Share")
+                        }
                     }
                 }
                 if let sources = message.sources, !sources.isEmpty {
@@ -117,6 +152,24 @@ private struct Reply: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var sharedAnswer: SharedAnswer {
+        let messages = app.current.messages
+        let index = messages.firstIndex { $0.id == message.id } ?? 0
+        let question = messages[..<index].last { $0.role == .user }?.text
+        // Only a page shown word for word is the guide speaking. What the
+        // model wrote beside it is not.
+        let isGuidePage = app.passages(for: message).first.map { ReplyBlocks.numbered(fromGuide: $0.text) == text } ?? false
+        return SharedAnswer(question: question, answer: text, guide: isGuidePage ? app.persona.title : nil)
+    }
+
+    private func readAloud() {
+        if app.speaker.reading == message.id {
+            app.speaker.stop()
+        } else {
+            app.speaker.read(SpokenReply.lines(of: text), as: message.id)
+        }
     }
 
     private func sourceLine(_ sources: [String]) -> String {
@@ -235,9 +288,17 @@ private struct MessageMenu: View {
     @Environment(AppState.self) private var app
     let text: String
     let stats: GenerationStats?
+    var readAloud: (() -> Void)?
+    var share: (() -> Void)?
+    var select: () -> Void = {}
 
     var body: some View {
         Button("Copy", systemImage: "doc.on.doc") { Clipboard.copy(text) }
+        #if os(iOS)
+        Button("Select text", systemImage: "selection.pin.in.out", action: select)
+        #endif
+        if let share { Button("Share", systemImage: "square.and.arrow.up", action: share) }
+        if let readAloud { Button("Read aloud", systemImage: "speaker.wave.2", action: readAloud) }
         Button("Remember this", systemImage: "person.crop.circle.badge.plus") {
             app.profile.remember(text)
             app.profileChanged()
@@ -255,6 +316,25 @@ private extension View {
     func selectableOnMac() -> some View {
         #if os(macOS)
         textSelection(.enabled)
+        #else
+        self
+        #endif
+    }
+
+    /// The outline of a held message. The Mac's menus do not lift anything.
+    @ViewBuilder
+    func liftedShape() -> some View {
+        #if os(iOS)
+        contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+        #else
+        self
+        #endif
+    }
+
+    @ViewBuilder
+    func selectSheet(isPresented: Binding<Bool>, text: String) -> some View {
+        #if os(iOS)
+        sheet(isPresented: isPresented) { SelectTextView(text: text) }
         #else
         self
         #endif

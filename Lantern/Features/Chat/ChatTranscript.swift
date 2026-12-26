@@ -1,74 +1,151 @@
 import SwiftUI
 
 /// The conversation itself, shared by the phone screen and the Mac window.
+///
+/// A question goes to the top of the page once, and its reply is written below
+/// it. Nothing moves after that: the last turn is always at least a page tall,
+/// so there is room for the reply before it is written, and a finished reply
+/// adds its buttons without pushing anything. Following the last word instead
+/// moved the page dozens of times a reply, away from whoever was reading.
 struct ChatTranscript: View {
     @Environment(AppState.self) private var app
-    /// Keeps the last message in view as the keyboard rises. Zero on the Mac.
+    /// Keeps the end of a long reply in view as the keyboard rises. Zero on the Mac.
     var keyboardHeight: CGFloat = 0
-
-    /// The question above the last reply, when that reply is a page of the guide.
-    private var guidePageQuestion: UUID? {
-        let messages = app.current.messages
-        guard messages.count > 1, let last = messages.last, last.role == .assistant,
-              last.stats == nil, last.sources?.isEmpty == false, !last.text.hasPrefix("(no reply:") else { return nil }
-        return messages[messages.count - 2].id
-    }
-
-    /// The anchor matters: without one the system also scrolls sideways, to
-    /// bring the marker to the screen's edge, and the page loses its margin.
-    private func toBottom(_ proxy: ScrollViewProxy) {
-        proxy.scrollTo("bottom", anchor: .bottom)
-    }
+    /// The page between the bars above and below.
+    @State private var pageHeight: CGFloat = 0
+    /// Points of conversation out of sight below.
+    @State private var hiddenBelow: CGFloat = 0
+    /// Asked for with the arrow: stay with the last word until the reply ends
+    /// or a finger says otherwise.
+    @State private var follows = false
 
     var body: some View {
+        let turns = Turn.all(in: app.current.messages)
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Theme.Space.xl) {
-                    if app.current.messages.isEmpty {
+                // Not lazy: a lazy stack guesses the height of what is off
+                // screen, and the page jumps when it finds out.
+                VStack(alignment: .leading, spacing: 0) {
+                    if turns.isEmpty {
                         HelperStart(persona: app.persona) { app.send($0) }
+                            .padding(.top, Theme.Space.m)
                     }
-                    let firstAsk = app.current.messages.first?.id
-                    ForEach(app.current.messages) { message in
-                        MessageRow(message: message).id(message.id)
-                        if message.id == firstAsk, let reason = Emergency.reason(for: app.persona) {
-                            EmergencyCard(reason: reason)
-                        }
+                    ForEach(turns) { turn in
+                        TurnView(turn: turn, isFirst: turn.id == turns.first?.id, isLast: turn.id == turns.last?.id)
+                            .frame(minHeight: turn.id == turns.last?.id ? pageHeight : nil, alignment: .top)
+                            .id(turn.id)
                     }
-                    if !app.isBusy, let last = app.current.messages.last, last.role == .assistant {
-                        FollowUpRows(reply: last.text, persona: app.persona)
-                            .transition(.opacity)
-                    }
-                    Color.clear.frame(height: 1).id("bottom")
+                    // The anchor on the way here matters: without one the
+                    // system also scrolls sideways and the page loses its margin.
+                    Color.clear.frame(height: 0).id("bottom")
                 }
                 .padding(.horizontal, Theme.Space.page)
-                .padding(.top, Theme.Space.m)
                 .readableColumn()
-                .animation(Theme.Motion.settle, value: app.isBusy)
             }
             #if os(iOS)
             .scrollDismissesKeyboard(.interactively)
             #endif
             .softEdges()
-            .onAppear { toBottom(proxy) }
-            .onChange(of: app.current.id) { toBottom(proxy) }
-            .onChange(of: app.current.messages.count) {
-                withAnimation(Theme.Motion.settle) { toBottom(proxy) }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { old, new in
+                pageHeight = new
+                if old == 0 { proxy.scrollTo(turns.last?.id, anchor: .top) }
             }
-            .onChange(of: app.streamingText) { toBottom(proxy) }
-            .onChange(of: app.isBusy) {
-                withAnimation(Theme.Motion.settle) {
-                    // A guide page arrives whole, so start at its first step.
-                    // Written replies were read as they came: stay at the end.
-                    if !app.isBusy, let question = guidePageQuestion {
-                        proxy.scrollTo(question, anchor: .top)
-                    } else {
-                        toBottom(proxy)
+            .onScrollGeometryChange(for: CGFloat.self) { page in
+                // Whole steps, so this does not redraw for every point scrolled.
+                ((page.contentSize.height - page.visibleRect.maxY + page.contentInsets.bottom) / 20).rounded() * 20
+            } action: { _, below in hiddenBelow = below }
+            .onScrollPhaseChange { _, phase in if phase == .interacting { follows = false } }
+            .onAppear { proxy.scrollTo(turns.last?.id, anchor: .top) }
+            .onChange(of: app.current.id) {
+                follows = false
+                proxy.scrollTo(turns.last?.id, anchor: .top)
+            }
+            .onChange(of: turns.last?.id) { old, new in
+                guard old != nil, let new else { return }
+                follows = false
+                withAnimation(Theme.Motion.settle) { proxy.scrollTo(new, anchor: .top) }
+            }
+            .onChange(of: app.streamingText) { if follows { proxy.scrollTo("bottom", anchor: .bottom) } }
+            .onChange(of: app.isBusy) { if !app.isBusy { follows = false } }
+            // Only as it rises, and only from the end of the page: going down,
+            // or reading further up, must not move anything.
+            .onChange(of: keyboardHeight) { old, new in
+                if new > old, hiddenBelow <= 20 { proxy.scrollTo("bottom", anchor: .bottom) }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if hiddenBelow > 60, !turns.isEmpty, !follows {
+                    ToTheEndButton {
+                        follows = app.isGenerating
+                        withAnimation(Theme.Motion.settle) { proxy.scrollTo("bottom", anchor: .bottom) }
                     }
+                    .padding(.bottom, Theme.Space.s)
+                    .padding(.trailing, Theme.Space.l)
+                    .transition(.opacity)
                 }
             }
-            // Only as it rises: going down must not move a page being read.
-            .onChange(of: keyboardHeight) { old, new in if new > old { toBottom(proxy) } }
+            .animation(.easeOut(duration: 0.2), value: hiddenBelow > 60)
         }
+    }
+}
+
+/// A question and everything said until the next one.
+nonisolated struct Turn: Identifiable, Equatable {
+    let id: UUID
+    var messages: [ChatMessage]
+
+    static func all(in messages: [ChatMessage]) -> [Turn] {
+        messages.reduce(into: []) { turns, message in
+            if message.role == .user || turns.isEmpty {
+                turns.append(Turn(id: message.id, messages: [message]))
+            } else {
+                turns[turns.count - 1].messages.append(message)
+            }
+        }
+    }
+}
+
+private struct TurnView: View {
+    @Environment(AppState.self) private var app
+    let turn: Turn
+    let isFirst: Bool
+    let isLast: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            ForEach(turn.messages) { message in
+                MessageRow(message: message)
+                if isFirst, message.id == turn.id, let reason = Emergency.reason(for: app.persona) {
+                    EmergencyCard(reason: reason)
+                }
+            }
+            if isLast {
+                VStack(spacing: 0) {
+                    if !app.isBusy, let last = turn.messages.last, last.role == .assistant {
+                        FollowUpRows(reply: last.text, persona: app.persona)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(Theme.Motion.settle, value: app.isBusy)
+            }
+        }
+        .padding(.vertical, Theme.Space.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct ToTheEndButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.down")
+                .font(Theme.Face.text.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 44, height: 44)
+                .controlGlass(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Go to the end")
     }
 }
 

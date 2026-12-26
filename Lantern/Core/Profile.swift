@@ -77,7 +77,7 @@ final class Profile {
             String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxFieldLength))
         }
         var lines: [String] = []
-        if naming, !clean(name).isEmpty { lines.append("Their name: \(clean(name)). That is the person, not you. You are Lantern.") }
+        if naming, !clean(name).isEmpty { lines.append("The user's name is \(clean(name)).") }
         if !clean(age).isEmpty { lines.append("Their age: \(clean(age)).") }
         if !clean(about).isEmpty { lines.append("About them: \(clean(about))") }
         if !clean(style).isEmpty { lines.append("How they like answers: \(clean(style))") }
@@ -86,8 +86,9 @@ final class Profile {
             lines += memories.map { "- \($0)" }
         }
         guard !lines.isEmpty else { return nil }
-        var block = "About the person you are talking with, written by them. Use it only where it helps. Do not repeat it back or open with their name.\n"
-            + lines.joined(separator: "\n")
+        // Said plainly, with no list of things to avoid: told not to greet by
+        // name, a 1B model greets by name in every reply.
+        var block = "Background, for when a question needs it:\n" + lines.joined(separator: "\n")
         if block.count > Self.maxPromptCharacters { block = String(block.prefix(Self.maxPromptCharacters)) }
         return block
     }

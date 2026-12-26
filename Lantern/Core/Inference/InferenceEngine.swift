@@ -165,14 +165,18 @@ actor InferenceEngine {
     /// `pictureURL` finds the file for a message's picture, so a vision model
     /// sees earlier pictures again when the conversation is rebuilt.
     private var steady = false
+    /// After the model got stuck on one reply: more chance, and a small price
+    /// on words just used.
+    private var varied = false
 
     func beginConversation(
         instructions: String?, history: [ChatMessage], pictureURL: (@Sendable (String) -> URL)? = nil,
-        steady: Bool = false
+        steady: Bool = false, varied: Bool = false
     ) async throws {
         guard container != nil else { throw EngineError.noModelLoaded }
         self.instructions = instructions
         self.steady = steady
+        self.varied = varied
         let sees = loaded?.kind == .vision
         self.history = history.compactMap { message in
             switch message.role {
@@ -194,8 +198,12 @@ actor InferenceEngine {
 
     /// `steady` is for replies copied from a guide, where variety is a fault.
     /// Not zero: with no randomness at all a 1B model falls into loops.
-    static func generateParameters(for tier: DeviceTier, steady: Bool = false) -> GenerateParameters {
-        var parameters = GenerateParameters(temperature: steady ? 0.2 : 0.6, topP: 0.9)
+    static func generateParameters(for tier: DeviceTier, steady: Bool = false, varied: Bool = false) -> GenerateParameters {
+        var parameters = GenerateParameters(temperature: steady ? 0.2 : varied ? 0.9 : 0.6, topP: 0.9)
+        if varied {
+            parameters.repetitionPenalty = 1.1
+            parameters.repetitionContextSize = 64
+        }
         parameters.maxTokens = InferenceLimits.maxGeneratedTokens
         parameters.maxKVSize = InferenceLimits.maxKVTokens(for: tier)
         #if DEBUG
@@ -221,7 +229,7 @@ actor InferenceEngine {
             container,
             instructions: instructions,
             history: history,
-            generateParameters: Self.generateParameters(for: tier, steady: steady),
+            generateParameters: Self.generateParameters(for: tier, steady: steady, varied: varied),
             processing: Self.imageProcessing)
         self.session = session
         return run(session: session, prompt: prompt, images: imageURL.map { [.url($0)] } ?? [], recordInHistory: true)
@@ -326,6 +334,13 @@ actor InferenceEngine {
     private func finishGeneration(_ entry: ModelEntry) {
         guard loaded == entry, case .generating = state else { return }
         state = .ready(entry.id)
+    }
+
+    /// Cancel, and wait until the engine has finished noting what it wrote, so
+    /// a conversation begun next does not get the abandoned reply added to it.
+    func abandonGeneration() async {
+        generation?.cancel()
+        await generation?.value
     }
 
     func cancelGeneration() {

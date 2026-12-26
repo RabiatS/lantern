@@ -8,6 +8,8 @@ nonisolated enum FollowUps {
         let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !text.hasPrefix("(no reply:") else { return [] }
         if asksYesOrNo(text) { return ["Yes", "No", "I am not sure"] }
+        // Nothing to explain or add to after "Hello."
+        if persona == .general, text.split(whereSeparator: \.isWhitespace).count < 6 { return [] }
         switch persona {
         case .firstAid: return ["It is getting worse", "What should I watch for?"]
         case .roadside: return ["That did not work", "Is it safe to drive?"]

@@ -21,7 +21,7 @@ struct ImpactAndProfileTests {
 
         profile.name = "Sam"
         let block = try #require(profile.promptBlock)
-        #expect(block.contains("Their name: Sam."))
+        #expect(block.contains("The user's name is Sam."))
 
         for index in 0 ..< 20 { profile.remember(String(repeating: "note \(index) ", count: 30)) }
         #expect(profile.memories.count == Profile.maxMemories)

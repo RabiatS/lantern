@@ -51,27 +51,40 @@ struct StreamingSteadinessTests {
         return pixels
     }
 
-    /// The whole page once slid left by its margin as the reply grew.
-    @Test func thePageNeverSlidesSideways() async throws {
+    /// Whole turns in the real screen: once a question is in place, nothing on
+    /// the page may move until the next one, however the reply grows or ends.
+    @Test(.timeLimit(.minutes(1))) func thePageHoldsStillThroughAWholeChat() async throws {
         let app = AppState()
-        let host = UIHostingController(rootView: ChatTranscript().environment(app))
+        let host = UIHostingController(rootView: ChatView().environment(app))
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = UIWindow(windowScene: scene)
         window.rootViewController = host
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        let words = [Self.prose, Self.list, Self.bold, Self.bullets, Self.prose, Self.list].joined(separator: "\n\n").split(separator: " ")
-        var worst: CGFloat = 0, deepest: CGFloat = 0
-        for count in 1 ... words.count {
-            app.seedPreviewWriting(words.prefix(count).joined(separator: " "))
-            try await Task.sleep(for: .milliseconds(20))
-            for scroll in Self.scrollViews(in: window) {
-                worst = max(worst, abs(scroll.contentOffset.x))
-                deepest = max(deepest, scroll.contentOffset.y)
+        for (turn, reply) in [Self.prose, Self.list, "Yes.", Self.bullets, Self.prose + "\n\n" + Self.list + "\n\n" + Self.bold].enumerated() {
+            app.seedPreviewAsk("Question number \(turn + 1), long enough to look like a real one")
+            // The question travels to its place.
+            try await Task.sleep(for: .milliseconds(900))
+            var path: [CGFloat] = [], sideways: CGFloat = 0
+            func note() {
+                // The page once slid left by its margin as a reply grew.
+                sideways = max(sideways, Self.scrollViews(in: window).map { abs($0.contentOffset.x) }.max() ?? 0)
+                path.append(Self.scrollViews(in: window).map { $0.contentOffset.y + $0.adjustedContentInset.top }.max() ?? 0)
             }
+            note()
+            let words = reply.split(separator: " ", omittingEmptySubsequences: false)
+            for count in stride(from: 1, through: words.count, by: 3) {
+                app.seedPreviewWriting(words.prefix(count).joined(separator: " "))
+                for _ in 0 ..< 3 { try await Task.sleep(for: .milliseconds(16)); note() }
+            }
+            app.seedPreviewWriting(reply)
+            app.seedPreviewFinish()
+            for _ in 0 ..< 50 { try await Task.sleep(for: .milliseconds(16)); note() }
+            let steps = zip(path, path.dropFirst()).map { $1 - $0 }.filter { abs($0) > 1 }
+            print("== turn \(turn + 1): \(steps.count) moves, back up \(steps.filter { $0 < 0 }.count), biggest \(Int(steps.map(abs).max() ?? 0)), start \(Int(path.first!)) end \(Int(path.last!))")
+            #expect(steps.isEmpty)
+            #expect(sideways < 0.5)
         }
-        #expect(deepest > 100, "the page should have followed the reply down")
-        #expect(worst < 0.5)
     }
 
     private static func scrollViews(in view: UIView) -> [UIScrollView] {

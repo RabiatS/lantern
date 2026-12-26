@@ -4,6 +4,8 @@
 <dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo for the model to look at. The photo stays on this device.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save a card you made from an answer to your photos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a photo for the model to look at. It stays on this device.</string>
 	<key>NSMicrophoneUsageDescription</key>

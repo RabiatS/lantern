@@ -25,6 +25,7 @@ final class AppState {
     let hangs = HangMonitor()
     let impact = Impact()
     let profile = Profile()
+    let speaker = Speaker()
     /// The "did you know" line for the current empty chat. Re-rolled per new chat.
     private(set) var fact = Facts.random()
     private let conversations: ConversationStore
@@ -270,15 +271,34 @@ final class AppState {
                                                 available: 6_100_000_000, thermalState: .nominal))
     }
 
-    /// Show a reply part way through being written, for the layout tests.
+    /// Ask, write and finish without a model, for the layout tests. The steps
+    /// change the same state in the same order as `send`.
+    func seedPreviewAsk(_ question: String) {
+        let reply = ChatMessage(role: .assistant, text: "")
+        current.messages.append(ChatMessage(role: .user, text: question))
+        current.messages.append(reply)
+        isGenerating = true
+        streamingMessageId = reply.id
+        streamingText = ""
+    }
+
     func seedPreviewWriting(_ text: String) {
-        if streamingMessageId == nil {
-            let reply = ChatMessage(role: .assistant, text: "")
-            current.messages = [ChatMessage(role: .user, text: "Explain it more simply"), reply]
-            isGenerating = true
-            streamingMessageId = reply.id
-        }
+        if streamingMessageId == nil { seedPreviewAsk("Explain it more simply") }
         streamingText = text
+        live = LiveStats(tokens: text.count / 4, elapsed: 1, tokensPerSecond: 38,
+                         memory: MemorySnapshot(mlxActive: 0, mlxCache: 0, mlxPeak: 0, available: 0, thermalState: .nominal))
+    }
+
+    func seedPreviewFinish() {
+        guard let id = streamingMessageId, let text = streamingText else { return }
+        update(id) {
+            $0.text = text
+            $0.stats = GenerationStats(promptTokens: 1, generatedTokens: 1, tokensPerSecond: 38, promptSeconds: 0, timeToFirstToken: 0)
+        }
+        isGenerating = false
+        live = nil
+        streamingText = nil
+        streamingMessageId = nil
     }
 
     /// A week of chats for the list, one a day old, down to one that goes today.
@@ -438,11 +458,11 @@ final class AppState {
         if let id = streamingMessageId, let index = messages.firstIndex(where: { $0.id == id }) {
             messages.removeSubrange(max(0, index - 1)...)
         }
-        return messages.filter { message in
+        return Repeats.removed(from: messages.filter { message in
             guard message.role == .assistant else { return true }
             let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
             return !text.isEmpty && !text.hasPrefix("(no reply:")
-        }
+        })
     }
 
     /// Load the selected model if it is not already resident. Reload on demand is
@@ -505,6 +525,7 @@ final class AppState {
     /// Stop writing, keeping what has arrived so far with the chat it belongs to.
     private func leaveChat() {
         lastError = nil
+        speaker.stop()
         guard let id = streamingMessageId else { return }
         reply?.cancel()
         Task { await engine.cancelGeneration() }
@@ -576,6 +597,7 @@ final class AppState {
         if picture != nil, prompt.isEmpty { prompt = "What is in this picture?" }
         guard !prompt.isEmpty, !isBusy else { return }
         lastError = nil
+        speaker.stop()
         var imageName: String?
         var imageURL: URL?
         if let picture {
@@ -659,47 +681,69 @@ final class AppState {
                     }
                 }
                 var buffer = ""
-                var tokens = 0
-                let started = ContinuousClock.now
-                var lastText = started
-                var lastLive = started
-                var lastTokens = 0
-                live = LiveStats(tokens: 0, elapsed: 0, tokensPerSecond: 0, memory: await Self.snapshotOffMain())
-                let events = usingApple ? await apple.stream(modelPrompt) : await engine.stream(modelPrompt, imageURL: imageURL)
-                for try await event in events {
-                    switch event {
-                    case .token(let piece):
-                        buffer += piece
-                        tokens += 1
-                        // Text ten times a second, the readout twice. Every update
-                        // lays the reply out again, and more often looks the same.
-                        let now = ContinuousClock.now
-                        if now - lastText > .milliseconds(100) {
-                            streamingText = buffer
-                            lastText = now
+                // The safety helpers may say the same thing twice: a step
+                // worth repeating is the right answer.
+                let earlier = guide == nil ? settledHistory.filter { $0.role == .assistant }.suffix(6).map(\.text) : []
+                // Greeted once is enough. A small model says hello every time.
+                let name = asked.isEmpty ? "" : profile.name
+                attempts: for attempt in 0 ... 1 {
+                    buffer = ""
+                    var tokens = 0
+                    var isFresh = earlier.isEmpty || attempt == 1
+                    let started = ContinuousClock.now
+                    var lastText = started
+                    var lastLive = started
+                    var lastTokens = 0
+                    live = LiveStats(tokens: 0, elapsed: 0, tokensPerSecond: 0, memory: await Self.snapshotOffMain())
+                    let events = usingApple ? await apple.stream(modelPrompt) : await engine.stream(modelPrompt, imageURL: imageURL)
+                    for try await event in events {
+                        switch event {
+                        case .token(let piece):
+                            buffer += piece
+                            tokens += 1
+                            if !isFresh {
+                                switch Repeats.judge(buffer, isFinished: false, against: earlier) {
+                                case .fresh: isFresh = true
+                                case .unsure: continue
+                                case .repeated:
+                                    // Stuck. Start again, more freely, from a
+                                    // chat without the repeats and the reply
+                                    // that is doing the pulling.
+                                    try await startAfresh(without: buffer)
+                                    continue attempts
+                                }
+                            }
+                            // Text ten times a second, the readout twice. Every update
+                            // lays the reply out again, and more often looks the same.
+                            let now = ContinuousClock.now
+                            if now - lastText > .milliseconds(100) {
+                                streamingText = Greeting.removed(from: buffer, name: name)
+                                lastText = now
+                            }
+                            if now - lastLive > .milliseconds(500) {
+                                let elapsed = Self.seconds(now - started)
+                                // MLX's memory counters take the allocator lock; never
+                                // wait for that on the main thread.
+                                let memory = await Self.snapshotOffMain()
+                                live = LiveStats(
+                                    tokens: tokens,
+                                    elapsed: elapsed,
+                                    tokensPerSecond: elapsed > 0 ? Double(tokens) / elapsed : 0,
+                                    memory: memory)
+                                let gap = Self.seconds(now - lastLive)
+                                if gap > 0 { speedTrace.append(Double(tokens - lastTokens) / gap) }
+                                lastTokens = tokens
+                                lastLive = now
+                            }
+                        case .finished(let stats):
+                            update(assistant.id) { $0.text = Greeting.removed(from: buffer, name: name); $0.stats = stats }
+                            lastStats = stats
+                            impact.record(stats: stats, promptCharacters: prompt.count + buffer.count)
                         }
-                        if now - lastLive > .milliseconds(500) {
-                            let elapsed = Self.seconds(now - started)
-                            // MLX's memory counters take the allocator lock; never
-                            // wait for that on the main thread.
-                            let memory = await Self.snapshotOffMain()
-                            live = LiveStats(
-                                tokens: tokens,
-                                elapsed: elapsed,
-                                tokensPerSecond: elapsed > 0 ? Double(tokens) / elapsed : 0,
-                                memory: memory)
-                            let gap = Self.seconds(now - lastLive)
-                            if gap > 0 { speedTrace.append(Double(tokens - lastTokens) / gap) }
-                            lastTokens = tokens
-                            lastLive = now
-                        }
-                    case .finished(let stats):
-                        update(assistant.id) { $0.text = buffer; $0.stats = stats }
-                        lastStats = stats
-                        impact.record(stats: stats, promptCharacters: prompt.count + buffer.count)
                     }
+                    break
                 }
-                update(assistant.id) { $0.text = buffer }
+                update(assistant.id) { $0.text = Greeting.removed(from: buffer, name: name) }
             } catch is CancellationError {
                 // Stopped by the user or by a pressure unload; keep what arrived.
                 // Stopped before the first word: take the empty reply away.
@@ -717,6 +761,26 @@ final class AppState {
             // The person may have moved to another chat; leaveChat saved this one.
             if current.id == chat { persist() }
             await syncEngineState()
+        }
+    }
+
+    /// Forget the turns that keep producing the same reply, and write with more
+    /// variety from here on.
+    private func startAfresh(without reply: String) async throws {
+        let messages = settledHistory
+        var fresh: [ChatMessage] = []
+        for message in messages {
+            if message.role == .assistant, Repeats.judge(message.text, isFinished: true, against: [reply]) == .repeated {
+                if fresh.last?.role == .user { fresh.removeLast() }
+            } else {
+                fresh.append(message)
+            }
+        }
+        if usingApple {
+            await apple.beginConversation(instructions: instructions, history: fresh)
+        } else {
+            await engine.abandonGeneration()
+            try await engine.beginConversation(instructions: instructions, history: fresh, pictureURL: pictureURL, varied: true)
         }
     }
 

@@ -79,10 +79,11 @@ struct FollowUpTests {
 
     @Test func everyHelperHasSomethingToOfferAndErrorsDoNot() {
         for persona in Persona.allCases {
-            #expect(FollowUps.after("Done.", persona: persona).count >= 2)
+            #expect(FollowUps.after("That is done now, and it worked well.", persona: persona).count >= 2)
         }
         #expect(FollowUps.after("(no reply: out of memory)", persona: .general).isEmpty)
         #expect(FollowUps.after("", persona: .general).isEmpty)
+        #expect(FollowUps.after("Hello Sam.", persona: .general).isEmpty)
     }
 }
 
