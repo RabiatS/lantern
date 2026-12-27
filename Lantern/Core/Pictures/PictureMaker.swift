@@ -95,33 +95,42 @@ actor PictureMaker {
                 await ScreenGate.shared.begin()
                 defer { ScreenGate.shared.end() }
                 do {
-                    let generator = try self.loadedGenerator(root: root, tier: tier)
-                    let steps = 4
-                    var parameters = EvaluateParameters(cfgWeight: 0, steps: steps, seed: UInt64.random(in: 0 ... UInt64.max), prompt: prompt)
-                    parameters.latentSize = [64, 64]
-                    var latents: MLXArray?
-                    var index = 0
-                    for xt in generator.generateLatents(parameters: parameters) {
-                        try Task.checkCancellation()
-                        eval(xt)
-                        ScreenGate.shared.pause()
-                        latents = xt
-                        index += 1
-                        continuation.yield(.step(index, of: steps))
+                    // An error inside MLX is a picture that failed, not a closed app.
+                    let problem = EngineProblem()
+                    let image = try withErrorHandler({ problem.note($0) }) {
+                        let generator = try self.loadedGenerator(root: root, tier: tier)
+                        try problem.check()
+                        let steps = 4
+                        var parameters = EvaluateParameters(cfgWeight: 0, steps: steps, seed: UInt64.random(in: 0 ... UInt64.max), prompt: prompt)
+                        parameters.latentSize = [64, 64]
+                        var latents: MLXArray?
+                        var index = 0
+                        for xt in generator.generateLatents(parameters: parameters) {
+                            try Task.checkCancellation()
+                            eval(xt)
+                            try problem.check()
+                            ScreenGate.shared.pause()
+                            latents = xt
+                            index += 1
+                            continuation.yield(.step(index, of: steps))
+                        }
+                        try problem.check()
+                        guard let latents else { throw EngineError.noModelLoaded }
+                        continuation.yield(.decoding)
+                        let decoded = generator.decode(xt: latents)
+                        let raster = (decoded[0] * 255).asType(.uint8)
+                        eval(raster)
+                        try problem.check()
+                        return Image(raster).asCGImage()
                     }
-                    guard let latents else { throw EngineError.noModelLoaded }
-                    continuation.yield(.decoding)
-                    let decoded = generator.decode(xt: latents)
-                    let raster = (decoded[0] * 255).asType(.uint8)
-                    eval(raster)
-                    let image = Image(raster).asCGImage()
                     if !self.keepLoaded { self.unload() }
                     Memory.clearCache()
                     let parts = (ContinuousClock.now - started).components
                     continuation.yield(.done(image, seconds: Double(parts.seconds) + Double(parts.attoseconds) / 1e18))
                     continuation.finish()
                 } catch {
-                    if !self.keepLoaded { self.unload() }
+                    // Whatever loaded badly must not be used for the next one.
+                    if !self.keepLoaded || !(error is CancellationError) { self.unload() }
                     continuation.finish(throwing: error)
                 }
             }

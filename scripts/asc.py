@@ -20,6 +20,10 @@ def token():
     assert der[i]==2; l=der[i+1]; s=der[i+2:i+2+l]
     r=r[-32:].rjust(32,b"\0"); s=s[-32:].rjust(32,b"\0")
     return f"{h}.{p}.{b64(r+s)}"
+class Stay(urllib.request.HTTPRedirectHandler):
+    """A redirect would carry the token to the new address."""
+    def redirect_request(self, *a, **k): return None
+urllib.request.install_opener(urllib.request.build_opener(Stay))
 def checked(path):
     """The token goes to Apple and nowhere else."""
     if not re.match(r"^/v\d+/", path): raise SystemExit("the path starts with /v1/ or similar")

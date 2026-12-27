@@ -255,9 +255,11 @@ nonisolated final class GuideLibrary: Sendable {
         let words = text.lowercased()
             .replacingOccurrences(of: "\u{2019}", with: "'")
             .replacingOccurrences(of: "n't", with: " not")
+            // A stroke and heat stroke need opposite things done.
+            .replacing(/\b(heat|sun)[ -]stroke/) { "\($0.1)stroke" }
             .split { !$0.isLetter && !$0.isNumber }
             .map(String.init)
-        var terms = words.filter { $0.count > 1 && !stopwords.contains($0) }.map(stem)
+        var terms = words.filter { $0.count > 1 && !stopwords.contains($0) && !asking.contains($0) }.map(stem)
         // Whether someone is breathing decides between two opposite pages, so
         // "not breathing" is a word of its own.
         for (index, word) in words.enumerated() where word.hasPrefix("breath") {
@@ -268,6 +270,10 @@ nonisolated final class GuideLibrary: Sendable {
         }
         return terms
     }
+
+    /// Words of asking for care, not of what is wrong. "How do you treat a
+    /// burn?" is not about the one page that says "treat".
+    private static let asking: Set<String> = ["treat", "treated", "treating", "treatment", "cure", "fix", "handle", "deal", "first", "aid", "steps", "advice"]
 
     static func stem(_ word: String) -> String {
         var word = word

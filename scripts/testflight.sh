@@ -30,7 +30,7 @@ OUT="build/testflight-$PLATFORM"
 ARCHIVE="$OUT/Lantern.xcarchive"
 EXPORT="$OUT/export"
 # Tests run on a plain simulator, never on the developer's own phone.
-TEST_SIM="platform=iOS Simulator,name=iPhone 17"
+TEST_SIM="platform=iOS Simulator,name=${TEST_SIM_NAME:-iPhone 17}"
 ASC_KEY_ID="${ASC_KEY_ID:-QLJD26FTGP}"
 ASC_ISSUER_ID="${ASC_ISSUER_ID:-83314295-c12b-4e10-a39d-35bee3e8ffc7}"
 ASC_KEY_PATH="${ASC_KEY_PATH:-$HOME/.private_keys/AuthKey_$ASC_KEY_ID.p8}"
@@ -43,7 +43,8 @@ fi
 if [[ -n "$(git status --porcelain)" ]]; then
   echo "Commit or put away the changes first:"; git status --short; exit 1
 fi
-echo "==> Commit $(git rev-parse HEAD)"
+COMMIT="$(git rev-parse HEAD)"
+echo "==> Commit $COMMIT"
 
 mkdir -p "$OUT"
 rm -rf "$ARCHIVE" "$EXPORT"
@@ -69,6 +70,11 @@ xcodebuild archive \
   -onlyUsePackageVersionsFromResolvedFile \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   -quiet
+
+# The files are read while this runs, so look again before anything is sent.
+if [[ -n "$(git status --porcelain)" || "$(git rev-parse HEAD)" != "$COMMIT" ]]; then
+  echo "Something changed while building. Nothing was uploaded."; exit 1
+fi
 
 cat > "$OUT/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

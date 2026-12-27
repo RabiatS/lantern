@@ -109,6 +109,15 @@ nonisolated enum CustomModelInspector {
         guard let config else { throw CustomModelError.unreadableConfig }
         let tokenizerConfig = try? await small(hub, repo, manifest, "tokenizer_config.json")
         var entry = try entry(repo: repo, config: config, tokenizerConfig: tokenizerConfig ?? nil, manifest: manifest)
+        // Read when a picture is sent, long after this screen.
+        for path in ["preprocessor_config.json", "processor_config.json"] {
+            guard manifest.files.contains(where: { $0.path == path }) else { continue }
+            // Read the way the loader reads it. One that cannot be checked is refused.
+            guard let data = try await small(hub, repo, manifest, path), let settings = try? JSONSerialization.jsonObject(with: data, options: .json5Allowed) else {
+                throw CustomModelError.unreadableConfig
+            }
+            try checkDivisors(settings)
+        }
         let type = modelType(in: config) ?? "unknown"
         if entry.kind == .vision {
             guard await VLMTypeRegistry.shared.contains(type) else { throw CustomModelError.unsupportedType(type) }
@@ -137,28 +146,24 @@ nonisolated enum CustomModelInspector {
             throw CustomModelError.unreadableConfig
         }
         // Vision models keep the language model's shape under text_config.
-        let text = root["text_config"] as? [String: Any] ?? root
-        func int(_ key: String) -> Int? { (text[key] as? NSNumber)?.intValue ?? (root[key] as? NSNumber)?.intValue }
-
-        guard let layers = int("num_hidden_layers"), let heads = int("num_attention_heads") else {
-            throw CustomModelError.unreadableConfig
-        }
-        let kvHeads = int("num_key_value_heads") ?? heads
-        let headDim = int("head_dim") ?? (int("hidden_size").map { $0 / max(1, heads) } ?? 128)
-        let window = int("max_position_embeddings") ?? 4096
-        // These come from whoever made the model and go into the memory sum, so
-        // numbers no real model has are refused rather than multiplied.
-        guard (1 ... 512).contains(layers), (1 ... 1024).contains(heads), (1 ... 1024).contains(kvHeads),
-              (1 ... 8192).contains(headDim), (1 ... 100_000_000).contains(window),
-              (1 ... 10_000_000).contains(int("vocab_size") ?? 1), (1 ... 1_000_000).contains(int("hidden_size") ?? 1)
-        else { throw CustomModelError.unreadableConfig }
-        // Two answers to the same question: the loader might believe the other one.
-        if root["vision_config"] == nil, root["num_hidden_layers"] != nil, let inner = root["text_config"] as? [String: Any] {
-            for key in ["num_hidden_layers", "num_attention_heads", "num_key_value_heads", "head_dim", "hidden_size", "vocab_size"] {
-                guard let value = inner[key] as? NSNumber else { continue }
-                if (root[key] as? NSNumber)?.intValue != value.intValue { throw CustomModelError.unreadableConfig }
+        let inner = root["text_config"] as? [String: Any]
+        let shape = try Shape(inner ?? root, else: root)
+        var kvBytesPerToken = shape.kvBytesPerToken
+        // Two answers to the same question: the loader might believe the other
+        // one. Some vision loaders do, so there the larger one counts.
+        if let inner, root["num_hidden_layers"] != nil {
+            if root["vision_config"] == nil {
+                for key in ["num_hidden_layers", "num_attention_heads", "num_key_value_heads", "head_dim", "hidden_size", "vocab_size"] {
+                    guard let value = inner[key] as? NSNumber else { continue }
+                    if (root[key] as? NSNumber)?.intValue != value.intValue { throw CustomModelError.unreadableConfig }
+                }
+            } else {
+                // On its own numbers when it has them, as such a loader reads it.
+                let outer = try Shape(root, else: root["num_attention_heads"] == nil ? inner : [:])
+                kvBytesPerToken = max(kvBytesPerToken, outer.kvBytesPerToken)
             }
         }
+        try checkDivisors(root)
         let weights = manifest.files.filter { $0.path.hasSuffix(".safetensors") }.reduce(Int64(0)) { $0 + $1.size }
 
         let quantization = root["quantization"] as? [String: Any] ?? root["quantization_config"] as? [String: Any]
@@ -190,14 +195,74 @@ nonisolated enum CustomModelInspector {
             family: (root["model_type"] as? String) ?? "custom",
             parameterBillions: (billions * 10).rounded() / 10,
             approximateBytes: manifest.totalBytes,
-            kvBytesPerToken: Int64(layers * kvHeads * headDim * 2 * 2),
+            kvBytesPerToken: kvBytesPerToken,
             requiredTier: required,
             comfortableTier: comfortable,
             extraEOSTokens: eos,
-            contextWindow: window,
+            contextWindow: shape.window,
             gated: false,
             kind: isVision ? .vision : .text,
             revision: manifest.revision)
+    }
+
+    /// The language model's numbers, from one place in the config, falling back
+    /// to another. They come from whoever made the model and go into the memory
+    /// sum, so numbers no real model has are refused rather than multiplied.
+    private struct Shape {
+        let window: Int
+        let kvBytesPerToken: Int64
+
+        init(_ first: [String: Any], else second: [String: Any]) throws {
+            func int(_ key: String) -> Int? { (first[key] as? NSNumber)?.intValue ?? (second[key] as? NSNumber)?.intValue }
+            guard let layers = int("num_hidden_layers"), let heads = int("num_attention_heads") else {
+                throw CustomModelError.unreadableConfig
+            }
+            let kvHeads = int("num_key_value_heads") ?? heads
+            // Some loaders ignore head_dim and divide, so the larger counts.
+            let declared = int("head_dim"), divided = int("hidden_size").map { $0 / max(1, heads) }
+            let headDim = declared == nil && divided == nil ? 128 : max(declared ?? 1, divided ?? 1)
+            window = int("max_position_embeddings") ?? 4096
+            guard (1 ... 512).contains(layers), (1 ... 1024).contains(heads), (1 ... 1024).contains(kvHeads),
+                  (1 ... 8192).contains(declared ?? 1), (1 ... 8192).contains(headDim), (1 ... 100_000_000).contains(window),
+                  (1 ... 10_000_000).contains(int("vocab_size") ?? 1), (1 ... 1_000_000).contains(int("hidden_size") ?? 1)
+            else { throw CustomModelError.unreadableConfig }
+            kvBytesPerToken = Int64(layers * kvHeads * headDim * 2 * 2)
+        }
+    }
+
+    /// Loaders divide by these, and a zero there closes the app where nothing
+    /// can catch it. Wherever in the file they sit.
+    private static let divisors: Set<String> = [
+        "num_attention_heads", "num_key_value_heads", "num_heads", "hidden_size", "embed_dim", "patch_size", "temporal_patch_size", "spatial_patch_size", "model_patch_size",
+        "spatial_merge_size", "merge_size", "window_size", "image_size", "max_image_size", "crop_size", "size", "scale_factor", "pooling_kernel_size",
+        "mm_tokens_per_image", "sliding_window_pattern", "_sliding_window_pattern", "full_attention_interval", "decoder_sparse_step",
+        "moe_layer_freq", "attn_layer_period", "expert_layer_period", "downsample_factor", "encoder_patch_size",
+    ]
+
+    static func checkDivisors(_ value: Any, named name: String? = nil) throws {
+        if let dictionary = value as? [String: Any] {
+            // Everything inside "size" is a size, whatever it is called.
+            let inSize = name.map { ["size", "max_image_size", "crop_size"].contains($0) } ?? false
+            for (key, value) in dictionary { try checkDivisors(value, named: inSize ? "size" : key) }
+            func int(_ key: String) -> Int? { (dictionary[key] as? NSNumber)?.intValue }
+            // Gemma 3 pools the picture down to this many tokens; a picture with
+            // fewer patches than that pools by zero.
+            if let tokens = int("mm_tokens_per_image"), let vision = dictionary["vision_config"] as? [String: Any],
+               let image = (vision["image_size"] as? NSNumber)?.intValue, let patch = (vision["patch_size"] as? NSNumber)?.intValue,
+               patch < 1 || Double(image / patch) < Double(tokens).squareRoot() {
+                throw CustomModelError.unreadableConfig
+            }
+            // Qwen2.5-VL counts windows in merged patches: less than one is none.
+            if let window = int("window_size"), let merge = int("spatial_merge_size") {
+                for patch in [int("spatial_patch_size"), int("patch_size")].compactMap(\.self) where merge < 1 || patch < 1 || window / merge / patch < 1 {
+                    throw CustomModelError.unreadableConfig
+                }
+            }
+        } else if let list = value as? [Any] {
+            for value in list { try checkDivisors(value, named: name) }
+        } else if let name, divisors.contains(name), let number = value as? NSNumber {
+            guard (0.000_001 ... 100_000_000).contains(number.doubleValue), name == "scale_factor" || number.doubleValue >= 1 else { throw CustomModelError.unreadableConfig }
+        }
     }
 
     /// Markers that end a reply. Models declare one end token, but many end a

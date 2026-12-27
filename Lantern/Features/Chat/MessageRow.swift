@@ -119,9 +119,9 @@ private struct Reply: View {
                             }
                             .buttonStyle(RowButtonStyle())
                             .stepCover(isPresented: $showSteps) {
-                                StepView(title: passages.first?.title ?? app.persona.title, steps: steps,
+                                StepView(title: passages.first?.title ?? helper.title, steps: steps,
                                          origin: passages.isEmpty ? nil : "From the guide",
-                                         offersCall: Emergency.reason(for: app.persona) != nil)
+                                         offersCall: Emergency.reason(for: helper) != nil)
                             }
                         }
                         if !SpokenReply.lines(of: text).isEmpty {
@@ -139,6 +139,11 @@ private struct Reply: View {
                         }
                     }
                 }
+                if needsCare {
+                    Text("Written by the AI model. It can be wrong.")
+                        .font(Theme.Face.note)
+                        .foregroundStyle(Theme.muted)
+                }
                 if let sources = message.sources, !sources.isEmpty {
                     Button { showGuide = true } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -154,12 +159,29 @@ private struct Reply: View {
                     .disabled(passages.isEmpty)
                     .accessibilityHint("Opens the guide's own words")
                     .sheet(isPresented: $showGuide) {
-                        GuidePages(title: "\(app.persona.title) guide", passages: passages)
+                        GuidePages(title: "\(helper.title) guide", passages: passages)
                     }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var helper: Persona { app.helper(for: message) }
+
+    /// Only a page shown word for word is the guide speaking. What the model
+    /// wrote beside it is not.
+    private var isGuidePage: Bool {
+        app.passages(for: message).first.map { ReplyBlocks.numbered(fromGuide: $0.text) == text } ?? false
+    }
+
+    /// Beside the built-in phrases, a model's own must not look checked.
+    private var needsCare: Bool {
+        guard message.phrases == nil, !app.guidesOnly, !isGuidePage, !text.isEmpty, !text.hasPrefix("(no reply"), message.imageName == nil else { return false }
+        let messages = app.current.messages
+        guard let index = messages.firstIndex(where: { $0.id == message.id }) else { return false }
+        let asked = messages[..<index].filter { $0.role == .user }.map(\.text)
+        return asked.last.map { Phrasebook.needsCare($0, after: asked.dropLast()) } ?? false
     }
 
     @ViewBuilder
@@ -206,10 +228,7 @@ private struct Reply: View {
         let messages = app.current.messages
         let index = messages.firstIndex { $0.id == message.id } ?? 0
         let question = messages[..<index].last { $0.role == .user }?.text
-        // Only a page shown word for word is the guide speaking. What the
-        // model wrote beside it is not.
-        let isGuidePage = app.passages(for: message).first.map { ReplyBlocks.numbered(fromGuide: $0.text) == text } ?? false
-        return SharedAnswer(question: question, answer: text, guide: message.phrases != nil ? "phrase" : isGuidePage ? app.persona.title : nil)
+        return SharedAnswer(question: question, answer: text, guide: message.phrases != nil ? "phrase" : isGuidePage ? helper.title : nil)
     }
 
     private func readAloud() {
@@ -221,7 +240,7 @@ private struct Reply: View {
     }
 
     private func sourceLine(_ sources: [String]) -> String {
-        "\(app.persona.guide?.title ?? "Written") guide: \(sources.prefix(3).joined(separator: ", "))"
+        "\(helper.guide?.title ?? "Written") guide: \(sources.prefix(3).joined(separator: ", "))"
     }
 }
 

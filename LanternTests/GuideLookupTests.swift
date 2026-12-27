@@ -118,6 +118,18 @@ struct GuideLookupTests {
         #expect(misses.count <= 4, "\(misses.map(\.1))")
     }
 
+    @Test func askingHowToTreatSomethingOpensItsPage() {
+        let library = GuideLibrary()
+        let pages = ["burn": "Burns", "nosebleed": "Nosebleed", "sprained ankle": "Sprains", "broken arm": "Broken", "head injury": "Head", "bee sting": "Bites", "heat stroke": "Heat",
+                     "seizure": "Seizure", "stroke": "Stroke", "heart attack": "Heart", "deep cut": "Severe", "small cut": "Minor", "hypothermia": "Hypothermia", "asthma attack": "Asthma", "shock": "Shock", "eye injury": "Eye"]
+        for (problem, page) in pages {
+            for question in ["How do you treat a \(problem)?", "What is the treatment for a \(problem)?", "first aid for a \(problem)", "How do I deal with a \(problem)?"] {
+                let top = topPage(question, in: .firstAid, library)
+                #expect(top.hasPrefix(page), "\(question) opened \(top)")
+            }
+        }
+    }
+
     @Test func breathingAndNotBreathingNeverSwap() {
         let library = GuideLibrary()
         for question in ["She collapsed and is not breathing", "grandma isn't breathing", "he stopped breathing"] {

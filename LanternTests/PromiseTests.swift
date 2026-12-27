@@ -87,6 +87,54 @@ struct PromiseTests {
         }
     }
 
+    @Test(arguments: [#""num_heads":0,"patch_size":14"#, #""num_heads":16,"patch_size":-1"#, #""num_attention_heads":8,"image_size":[224,0]"#])
+    func aZeroInThePictureHalfIsRefused(_ vision: String) {
+        #expect(throws: CustomModelError.self) { try visionEntry(vision: vision, inner: "") }
+    }
+
+    @Test func aPictureModelIsMeasuredByItsLargerNumbers() throws {
+        let vision = #""num_heads":16,"patch_size":14,"image_size":896,"depth":32"#
+        let honest = try visionEntry(vision: vision, inner: "")
+        let hidden = try visionEntry(vision: vision, inner: #","text_config":{"num_hidden_layers":1,"num_attention_heads":1,"num_key_value_heads":1,"head_dim":1}"#)
+        #expect(hidden.kvBytesPerToken == honest.kvBytesPerToken && honest.kind == .vision)
+        #expect(throws: CustomModelError.self) { try visionEntry(vision: vision, inner: #","text_config":{"num_attention_heads":0}"#) }
+    }
+
+    private func visionEntry(vision: String, inner: String) throws -> ModelEntry {
+        let config = #"{"num_hidden_layers":28,"num_attention_heads":12,"num_key_value_heads":2,"hidden_size":1536,"vision_config":{\#(vision)}\#(inner)}"#
+        return try CustomModelInspector.entry(
+            repo: "a/b", config: Data(config.utf8), tokenizerConfig: nil,
+            manifest: RemoteManifest(repo: "a/b", revision: "r", gated: false, files: [RemoteFile(path: "model.safetensors", size: 800_000_000, sha256: "x")]))
+    }
+
+    @Test func aHeadSizeTheLoaderIgnoresDoesNotShrinkTheSum() throws {
+        let vision = #""num_heads":16,"patch_size":14"#
+        #expect(try visionEntry(vision: vision, inner: #","head_dim":1"#).kvBytesPerToken == visionEntry(vision: vision, inner: "").kvBytesPerToken)
+    }
+
+    @Test(arguments: [
+        #"{"patch_size":0}"#, #"{"image_processor":{"merge_size":0}}"#, #"{"size":{"longest_edge":0}}"#, #"{"mm_tokens_per_image":0}"#, #"{"text_config":{"sliding_window_pattern":0}}"#,
+        #"{"scale_factor":0}"#, #"{"mm_tokens_per_image":256,"vision_config":{"image_size":14,"patch_size":14}}"#, #"{"full_attention_interval":0}"#, #"{"vision_config":{"window_size":28,"spatial_merge_size":4,"spatial_patch_size":1,"patch_size":14}}"#, #"{"vision_config":{"window_size":1,"spatial_merge_size":2,"patch_size":14}}"#,
+    ]) func settingsThatWouldCloseTheAppAreRefused(_ settings: String) throws {
+        let value = try JSONSerialization.jsonObject(with: Data(settings.utf8))
+        #expect(throws: CustomModelError.self) { try CustomModelInspector.checkDivisors(value) }
+    }
+
+    @Test func ordinarySettingsPass() throws {
+        let settings = #"{"mm_tokens_per_image":256,"do_resize":false,"chunk_size_feed_forward":0,"no_repeat_ngram_size":0,"sliding_window":null,"rescale_factor":0.0039,"size":{"height":224,"width":224},"vision_config":{"window_size":112,"spatial_merge_size":2,"patch_size":14,"image_size":896}}"#
+        try CustomModelInspector.checkDivisors(JSONSerialization.jsonObject(with: Data(settings.utf8)))
+    }
+
+    @Test func filesOfAnEarlierVersionGo() throws {
+        let root = folder(); defer { try? FileManager.default.removeItem(at: root) }
+        let fm = FileManager.default
+        try fm.createDirectory(at: root.appending(path: "sub"), withIntermediateDirectories: true)
+        for name in ["model.safetensors", "model.safetensors.verified", "model-00001-of-00002.safetensors", "sub/a.json", "sub/old.json", "install.json"] { try Data("x".utf8).write(to: root.appending(path: name)) }
+        try ModelStore.removeOthers(than: ["model.safetensors", "sub/a.json"], in: root)
+        let left = try fm.subpathsOfDirectory(atPath: root.path).sorted()
+        #expect(left == ["install.json", "model.safetensors", "model.safetensors.verified", "sub", "sub/a.json"])
+    }
+
     @Test func aModelThatClosedTheAppIsNotTriedAgainWithoutAWord() throws {
         let root = folder(); defer { try? FileManager.default.removeItem(at: root) }
         let suite = "trial-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: suite))

@@ -80,7 +80,13 @@ nonisolated final class EngineProblem: Sendable {
 
     func note(_ message: String) {
         found.withLock { $0 = true }
-        Logger(subsystem: "com.rabiats.lanternapp", category: "engine").error("MLX: \(message, privacy: .public)")
+        // The words come from a library, so only a debug build shows them.
+        let log = Logger(subsystem: "com.rabiats.lanternapp", category: "engine")
+        #if DEBUG
+        log.error("MLX: \(message, privacy: .public)")
+        #else
+        log.error("MLX: \(message, privacy: .private)")
+        #endif
     }
 
     func check() throws {

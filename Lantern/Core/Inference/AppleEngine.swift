@@ -59,9 +59,12 @@ actor AppleEngine: GenerationBackend {
     #endif
     private var instructions: String?
     private var history: [ChatMessage] = []
+    /// Changes with every conversation, so a late reply is not added to the next.
+    private var conversation = UUID()
 
     /// Start (or restart) a conversation from the message list.
     func beginConversation(instructions: String?, history: [ChatMessage]) {
+        conversation = UUID()
         self.instructions = instructions
         self.history = history
         #if canImport(FoundationModels)
@@ -143,7 +146,8 @@ actor AppleEngine: GenerationBackend {
     private func run(
         session: LanguageModelSession, prompt: String, maxTokens: Int, record: Bool
     ) -> AsyncThrowingStream<GenerationEvent, Error> {
-        AsyncThrowingStream { continuation in
+        let conversation = conversation
+        return AsyncThrowingStream { continuation in
             let task = Task {
                 let started = ContinuousClock.now
                 var firstToken: Duration?
@@ -171,13 +175,13 @@ actor AppleEngine: GenerationBackend {
                         promptSeconds: first,
                         timeToFirstToken: first,
                         estimated: true)))
-                    if record {
+                    if record, self.conversation == conversation {
                         self.history.append(ChatMessage(role: .user, text: prompt))
                         self.history.append(ChatMessage(role: .assistant, text: previous))
                     }
                     continuation.finish()
                 } catch {
-                    if record {
+                    if record, self.conversation == conversation {
                         // The window overflowed or the session is unusable; start
                         // the next turn from the message list.
                         self.box = nil

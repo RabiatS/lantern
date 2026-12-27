@@ -90,7 +90,7 @@ final class AppState {
     /// Draw a picture from the text and drop it into the chat as a reply.
     func makePicture(_ text: String) {
         let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty, !isBusy, pictures.isInstalled else { return }
+        guard !prompt.isEmpty, !isBusy, canMakePictures else { return }
         lastError = nil
         current.messages.append(ChatMessage(role: .user, text: "Draw: \(prompt)"))
         persist()
@@ -240,9 +240,14 @@ final class AppState {
         }
     }
 
+    /// Whose guide a reply came from. A first aid page can open while traveling.
+    func helper(for message: ChatMessage) -> Persona {
+        persona.guide == nil && message.sources != nil ? .firstAid : persona
+    }
+
     /// The passages a reply was written from, best match first.
     func passages(for message: ChatMessage) -> [Passage] {
-        guard let guide = persona.guide, let guides, let titles = message.sources else { return [] }
+        guard let guide = helper(for: message).guide, let guides, let titles = message.sources else { return [] }
         let all = guidesOnly ? Guide.allCases.flatMap { guides.passages(in: $0) } : guides.passages(in: guide)
         return titles.compactMap { title in all.first { $0.title == title } }
     }
@@ -550,7 +555,16 @@ final class AppState {
             guard message.role == .assistant else { return true }
             let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
             return !text.isEmpty && !text.hasPrefix("(no reply:")
-        })
+        }).map(Self.forModel)
+    }
+
+    /// The built-in phrases are kept from the model. Shown them, a small one
+    /// writes more that look the same and are made up.
+    nonisolated static func forModel(_ message: ChatMessage) -> ChatMessage {
+        guard message.phrases != nil else { return message }
+        var told = message
+        told.text = "The built-in phrases for that are on the screen."
+        return told
     }
 
     /// A model someone added can be broken in ways that end the app before any
@@ -784,8 +798,8 @@ final class AppState {
                 // Retrieval is a few milliseconds of BM25 plus one sentence
                 // embedding, off the main actor.
                 var hits: [RetrievedPassage] = []
-                // Allergies and emergencies in another language never reach a
-                // model: nobody can check words they do not speak.
+                // Allergies and emergencies in another language are answered
+                // here, not by a model: nobody can check words they do not speak.
                 if imageURL == nil, let phrases = Phrasebook.answer(to: prompt, after: Array(asked), travelling: persona == .travel) {
                     update(assistant.id) { $0.text = phrases.text; $0.phrases = phrases.lines }
                     streamingMessageId = nil
@@ -796,6 +810,22 @@ final class AppState {
                 if guidesOnly {
                     await answerFromGuides(prompt, into: assistant.id)
                     return
+                }
+                // "Should I lie down?" while traveling is for the first aid guide.
+                if guide == nil, imageURL == nil, let query = Phrasebook.firstAidQuery(for: prompt, after: Array(asked), travelling: persona == .travel) {
+                    let library = await library.value
+                    let best = await Task.detached { library.retrieve(query, in: .firstAid).first }.value
+                    try Task.checkCancellation()
+                    if let best, best.score >= GuideLibrary.clearMatch {
+                        update(assistant.id) {
+                            $0.sources = [best.passage.title]
+                            $0.text = ReplyBlocks.numbered(fromGuide: best.passage.text)
+                        }
+                        streamingMessageId = nil
+                        persist()
+                        resetEngineConversation()
+                        return
+                    }
                 }
                 if let guide {
                     let library = await library.value
@@ -929,7 +959,7 @@ final class AppState {
     /// Forget the turns that keep producing the same reply, and write with more
     /// variety from here on.
     private func startAfresh(without reply: String) async throws {
-        let messages = settledHistory
+        let messages = settledHistory, chat = current.id
         var fresh: [ChatMessage] = []
         for message in messages {
             if message.role == .assistant, Repeats.judge(message.text, isFinished: true, against: [reply]) == .repeated {
@@ -942,6 +972,9 @@ final class AppState {
             await apple.beginConversation(instructions: instructions, history: fresh)
         } else {
             await engine.abandonGeneration()
+            // Left or deleted while waiting: the new chat must not get this one's words.
+            try Task.checkCancellation()
+            guard current.id == chat else { throw CancellationError() }
             try await engine.beginConversation(instructions: instructions, history: fresh, pictureURL: pictureURL, varied: true)
         }
     }

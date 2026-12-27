@@ -8,20 +8,21 @@ struct ScreenGateTests {
         let gate = ScreenGate(), steps = Mutex(0)
         await gate.begin()
         let done = Task.detached {
-            for _ in 0 ..< 60 {
+            for step in 1 ... 60 {
                 usleep(5_000)
-                steps.withLock { $0 += 1 }
+                steps.withLock { $0 = step }
+                // The screen goes at a known step, however busy the Mac is.
+                if step == 10 { gate.close() }
                 gate.pause()
             }
             gate.end()
         }
-        try await Task.sleep(for: .milliseconds(50))
-        gate.close()
-        #expect(gate.settle(within: 2))
+        while steps.withLock({ $0 }) < 10 { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(gate.settle(within: 10))
         let stopped = steps.withLock { $0 }
         try await Task.sleep(for: .milliseconds(150))
         #expect(steps.withLock { $0 } == stopped)
-        #expect(stopped < 60)
+        #expect(stopped == 10)
         gate.open()
         await done.value
         #expect(steps.withLock { $0 } == 60)

@@ -87,8 +87,8 @@ private struct DeviceReadings: View {
             }
         }
         .task {
-            // The simulator has no MLX to ask, so previews use the sample reading.
-            if app.isPreview || app.device.isSimulator {
+            // The simulator and older chips have no MLX to ask.
+            if app.isPreview || app.device.isSimulator || !app.device.hasAppleGPU {
                 memory = app.live?.memory
                 return
             }

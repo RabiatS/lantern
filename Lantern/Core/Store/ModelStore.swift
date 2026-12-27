@@ -103,12 +103,21 @@ final class ModelStore {
             if let data = try? Data(contentsOf: url),
                let model = try? JSONDecoder().decode(InstalledModel.self, from: data),
                model.entryId == entry.id, !model.files.isEmpty,
+               !Self.isOtherVersion(model, than: entry),
                Self.filesPresent(model, in: directory(for: entry)) {
                 status[entry.id] = .installed(model)
             } else {
                 status[entry.id] = .notInstalled
             }
         }
+    }
+
+    /// An added model was looked at in one exact version. Files of another are
+    /// not it. The built-in ones have not changed since before Lantern, and
+    /// taking one away from someone with no signal would do more harm.
+    private static func isOtherVersion(_ model: InstalledModel, than entry: ModelEntry) -> Bool {
+        guard let revision = entry.revision, !ModelCatalog.builtIn.contains(where: { $0.id == entry.id }) else { return false }
+        return model.revision != revision
     }
 
     private static func filesPresent(_ model: InstalledModel, in directory: URL) -> Bool {
@@ -151,7 +160,9 @@ final class ModelStore {
                 let installed = try await Self.performInstall(
                     entry: entry, directory: directory, hub: hub,
                     allowsCellular: allowsCellular, report: report)
-                self?.status[id] = .installed(installed)
+                // Added again at another version while this one was coming down.
+                let isStale = ModelCatalog.all.first { $0.id == id }.map { Self.isOtherVersion(installed, than: $0) } ?? false
+                self?.status[id] = isStale ? .notInstalled : .installed(installed)
             } catch is CancellationError {
                 self?.status[id] = .notInstalled
             } catch {
@@ -197,7 +208,7 @@ final class ModelStore {
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         try Self.excludeFromBackup(directory)
 
-        let already = manifest.files.filter { Self.isVerified($0, in: directory) }
+        let already = manifest.files.filter { Self.isVerified($0, of: manifest.revision, in: directory) }
         let remaining = manifest.files.filter { !already.contains($0) }
         let remainingBytes = remaining.reduce(0) { $0 + $1.size }
         let free = (try? directory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
@@ -242,10 +253,11 @@ final class ModelStore {
             }
             if fm.fileExists(atPath: destination.path) { try fm.removeItem(at: destination) }
             try fm.moveItem(at: downloaded, to: destination)
-            try Self.markVerified(file, in: directory)
+            try Self.markVerified(file, of: manifest.revision, in: directory)
             doneBytes += file.size
         }
 
+        try Self.removeOthers(than: manifest.files.map(\.path), in: directory)
         let installed = InstalledModel(
             entryId: entry.id, revision: manifest.revision, files: manifest.files,
             totalBytes: total, installedAt: Date())
@@ -254,20 +266,35 @@ final class ModelStore {
         return installed
     }
 
+    /// The loader reads every weights file in the folder, listed or not, so
+    /// ones left from an earlier version must go.
+    nonisolated static func removeOthers(than files: [String], in directory: URL) throws {
+        // Mac disks ignore case, so two spellings can be one file.
+        let wanted = Set((files.flatMap { [$0, $0 + ".verified"] } + ["install.json"]).map { $0.lowercased() })
+        let base = directory.standardizedFileURL.resolvingSymlinksInPath().pathComponents
+        let found = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: [.isRegularFileKey])?.compactMap { $0 as? URL } ?? []
+        for url in found where (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true {
+            let path = url.standardizedFileURL.resolvingSymlinksInPath().pathComponents
+            guard path.starts(with: base), !wanted.contains(path.dropFirst(base.count).joined(separator: "/").lowercased()) else { continue }
+            try FileManager.default.removeItem(at: url)
+        }
+    }
+
     // MARK: Per-file verification records
 
     /// A file counts as verified when it is the right size and its sidecar
     /// `.verified` note carries the checksum that was confirmed. Re-hashing a
     /// 4 GB file on every launch would be the alternative.
-    nonisolated private static func isVerified(_ file: RemoteFile, in directory: URL) -> Bool {
+    nonisolated private static func isVerified(_ file: RemoteFile, of revision: String, in directory: URL) -> Bool {
         let destination = directory.appending(path: file.path)
         guard Integrity.fileSize(at: destination) == file.size else { return false }
         let note = try? String(contentsOf: directory.appending(path: file.path + ".verified"), encoding: .utf8)
-        return note == (file.sha256 ?? "size-only")
+        return note == (file.sha256 ?? "size-only \(revision)")
     }
 
-    nonisolated private static func markVerified(_ file: RemoteFile, in directory: URL) throws {
-        let note = file.sha256 ?? "size-only"
+    nonisolated private static func markVerified(_ file: RemoteFile, of revision: String, in directory: URL) throws {
+        // A small file has no checksum, so it only counts for the version it came with.
+        let note = file.sha256 ?? "size-only \(revision)"
         try note.write(
             to: directory.appending(path: file.path + ".verified"), atomically: true, encoding: .utf8)
     }

@@ -6,7 +6,7 @@ DerivedData/
 build/
 
 # Model weights are downloaded by the app, never committed
-Models/
+/Models/
 *.safetensors
 # Part of the natural voice's dictionaries, so these two are kept
 !Packages/KokoroKit/Sources/Kokoro/Resources/*.safetensors
