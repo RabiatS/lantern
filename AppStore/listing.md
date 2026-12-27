@@ -32,7 +32,7 @@ ASK ANYTHING, WITH NO SIGNAL
 • Share an answer as a card or as text, only when you choose to.
 
 HELPERS FOR WHEREVER YOU ARE
-Roadside, First aid and Outdoors open the matching page from guides built into the app, word for word, before the model writes anything. Take it one step at a time, with a button to call the emergency number for your region. There are helpers for homework, travel, days out, electronics and plain curiosity too.
+Roadside, First aid and Outdoors open the matching page from guides built into the app, word for word, before the model writes anything. Take it one step at a time, with a button to call the emergency number for your region. Allergy and emergency phrases in eight languages are built in too, with a button to hear them. There are helpers for homework, travel, days out, electronics and plain curiosity too.
 
 KNOW BEFORE YOU DOWNLOAD
 Lantern reads your device's memory, space and chip, then tells you which models fit easily, which are a tight fit and which will not run. The smallest writing model is under 700 MB.
@@ -71,7 +71,7 @@ WATCH YOUR MAC THINK
 Open live readings beside the chat: writing speed, graphics chip, processor, memory, temperature and battery. See an estimate of the water and energy saved compared with a data center, with the working shown.
 
 HELPERS FOR WHEREVER YOU ARE
-Roadside, First aid and Outdoors open the matching page from guides built into the app, word for word, before the model writes anything. There are helpers for homework, travel, days out, electronics and plain curiosity too.
+Roadside, First aid and Outdoors open the matching page from guides built into the app, word for word, before the model writes anything. Allergy and emergency phrases in eight languages are built in too, with a button to hear them. There are helpers for homework, travel, days out, electronics and plain curiosity too.
 
 KNOW BEFORE YOU DOWNLOAD
 Lantern reads your Mac's memory, space and chip, then tells you which models fit easily, which are a tight fit and which will not run. The smallest writing model is under 700 MB.
@@ -117,5 +117,6 @@ First release.
 ## Before pressing Submit
 
 - [ ] Someone with first aid training has read the first aid guide. Until then nothing here may call the guides "reviewed", and no screenshot shows first aid steps.
+- [ ] Someone fluent in each of the eight languages has read the allergy and emergency phrases in `Lantern/Guides/phrases.json`. So far they have only been checked by AI against official allergen lists.
 - [ ] The emergency numbers are checked for every country the app is sold in.
 - [ ] If Lantern will earn money, register at stability.ai/community-license first. The drawing model's license asks for it. It is free under US $1M a year.

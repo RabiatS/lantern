@@ -122,7 +122,7 @@ private struct TurnView: View {
             if isLast {
                 VStack(spacing: 0) {
                     if !app.isBusy, let last = turn.messages.last, last.role == .assistant {
-                        FollowUpRows(reply: last.text, persona: app.persona)
+                        FollowUpRows(message: last, persona: app.persona)
                             .transition(.opacity)
                     }
                 }
@@ -174,11 +174,11 @@ private struct ToTheEndButton: View {
 /// Answers to tap instead of type, under the last reply.
 private struct FollowUpRows: View {
     @Environment(AppState.self) private var app
-    let reply: String
+    let message: ChatMessage
     let persona: Persona
 
     var body: some View {
-        let lines = FollowUps.after(reply, persona: persona)
+        let lines = message.phrases.map(Phrasebook.followUps) ?? FollowUps.after(message.text, persona: persona)
         if !lines.isEmpty {
             VStack(spacing: 0) {
                 ForEach(lines, id: \.self) { line in

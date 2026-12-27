@@ -18,6 +18,9 @@ nonisolated struct ChatMessage: Identifiable, Codable, Equatable, Sendable {
     var sources: [String]?
     /// File name of a picture attached to a user message, inside the image store.
     var imageName: String?
+    /// Set when the reply came from the phrases built into the app. Empty when
+    /// there was no phrase and the reply says so.
+    var phrases: [PhraseLine]?
 
     init(id: UUID = UUID(), role: Role, text: String, createdAt: Date = Date(), stats: GenerationStats? = nil, sources: [String]? = nil, imageName: String? = nil) {
         self.id = id

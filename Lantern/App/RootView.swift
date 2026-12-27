@@ -18,6 +18,8 @@ struct RootView: View {
                 GuidePages(title: "First aid guide", passages: Array((app.guides?.passages(in: .firstAid) ?? []).dropFirst().prefix(2)))
             case "tire-steps":
                 StepView(title: "Roadside", steps: ReplyBlocks.steps(fromGuide: app.guides?.passages(in: .roadside).first { $0.title == "Flat tire" }?.text ?? "Loading. The guide."), origin: "From the guide", offersCall: true)
+            case "phrases-large":
+                PhrasePage(lines: Phrasebook.answer(to: "How do I say I am allergic to shellfish in Japanese?")?.lines ?? [])
             case "step":
                 StepView(title: "First aid", steps: ReplyBlocks.steps(fromGuide: app.guides?.passages(in: .firstAid).first { $0.title == "Severe bleeding" }?.text ?? "Loading. The guide."), origin: "From the guide", offersCall: true)
             #if os(iOS)

@@ -301,6 +301,13 @@ final class AppState {
             current = Self.previewPacking
             persona = .dayOut
             history = [current] + Self.previewHistory
+        case "phrases":
+            let question = "How do I say I am allergic to nuts in Italian?"
+            let answer = Phrasebook.answer(to: question, travelling: true)
+            var phrases = ChatMessage(role: .assistant, text: answer?.text ?? "")
+            phrases.phrases = answer?.lines
+            current.messages = [ChatMessage(role: .user, text: question), phrases]
+            persona = .travel
         case "tire":
             // The guide's own page, as `send` shows it.
             let page = GuideLibrary().passages(in: .roadside).first { $0.title == "Flat tire" }
@@ -736,6 +743,15 @@ final class AppState {
                 // Retrieval is a few milliseconds of BM25 plus one sentence
                 // embedding, off the main actor.
                 var hits: [RetrievedPassage] = []
+                // Allergies and emergencies in another language never reach a
+                // model: nobody can check words they do not speak.
+                if imageURL == nil, let phrases = Phrasebook.answer(to: prompt, after: Array(asked), travelling: persona == .travel) {
+                    update(assistant.id) { $0.text = phrases.text; $0.phrases = phrases.lines }
+                    streamingMessageId = nil
+                    persist()
+                    resetEngineConversation()
+                    return
+                }
                 if let guide {
                     let library = await library.value
                     let query = GuideLibrary.query(for: prompt, after: asked)

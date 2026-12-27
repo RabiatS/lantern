@@ -77,7 +77,13 @@ private struct Reply: View {
                         Button("Copy picture", systemImage: "doc.on.doc") { Clipboard.copy(picture) }
                     }
             }
-            ReplyText(text: text, isStreaming: isStreaming)
+            Group {
+                if let phrases = message.phrases, !phrases.isEmpty {
+                    PhraseRows(note: phraseNote, lines: phrases)
+                } else {
+                    ReplyText(text: text, isStreaming: isStreaming)
+                }
+            }
                 // The gaps between lines count too when it is held.
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -86,15 +92,17 @@ private struct Reply: View {
                 .background(isStreaming ? .clear : Theme.background)
                 .liftedShape()
                 .padding(-Theme.Space.m)
-                .contextMenu { if !isStreaming { MessageMenu(text: text, stats: message.stats, readAloud: readAloud, share: { sharing = true }) { selecting = true } } }
+                .contextMenu { if !isStreaming { MessageMenu(text: text, stats: message.stats, readAloud: menuReadAloud, share: { sharing = true }) { selecting = true } } }
                 .selectSheet(isPresented: $selecting, text: text)
                 .sheet(isPresented: $sharing) { ShareAnswerView(answer: sharedAnswer) }
             if !isStreaming {
                 let passages = app.passages(for: message)
                 // Beside a guide, the steps are the guide's own sentences.
                 let steps = passages.first.map { ReplyBlocks.steps(fromGuide: $0.text) }
-                    ?? (app.persona.guide == nil ? ReplyBlocks.steps(in: text) : [])
-                if steps.count > 1 || app.current.messages.last?.id == message.id {
+                    ?? (app.persona.guide == nil && message.phrases == nil ? ReplyBlocks.steps(in: text) : [])
+                if message.phrases != nil {
+                    phraseActions
+                } else if steps.count > 1 || app.current.messages.last?.id == message.id {
                     let row = typeSize.isAccessibilitySize
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
                         : AnyLayout(HStackLayout(spacing: Theme.Space.page))
@@ -154,6 +162,46 @@ private struct Reply: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    @ViewBuilder
+    private var phraseActions: some View {
+        if let phrases = message.phrases, !phrases.isEmpty {
+            HStack(spacing: 0) {
+                Button { showSteps = true } label: {
+                    HStack(spacing: 6) {
+                        Text("Show it large")
+                        Image(systemName: "chevron.right").font(Theme.Face.fine.weight(.bold))
+                    }
+                    .font(Theme.Face.text.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .frame(minHeight: 44)
+                }
+                .buttonStyle(RowButtonStyle())
+                .stepCover(isPresented: $showSteps) { PhrasePage(lines: phrases) }
+                Spacer(minLength: 0)
+                Button { sharing = true } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(Theme.Face.text.weight(.medium))
+                        .foregroundStyle(Theme.ink)
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(RowButtonStyle())
+                .accessibilityLabel("Share")
+            }
+        }
+    }
+
+    private var menuReadAloud: (() -> Void)? {
+        // Each phrase has its own button, in its own language.
+        if message.phrases != nil { return nil }
+        return { readAloud() }
+    }
+
+    /// Whatever the reply says before its first phrase.
+    private var phraseNote: String? {
+        let first = text.components(separatedBy: "\n\n").first ?? ""
+        return first.hasPrefix("**") ? nil : first
+    }
+
     private var sharedAnswer: SharedAnswer {
         let messages = app.current.messages
         let index = messages.firstIndex { $0.id == message.id } ?? 0
@@ -161,7 +209,7 @@ private struct Reply: View {
         // Only a page shown word for word is the guide speaking. What the
         // model wrote beside it is not.
         let isGuidePage = app.passages(for: message).first.map { ReplyBlocks.numbered(fromGuide: $0.text) == text } ?? false
-        return SharedAnswer(question: question, answer: text, guide: isGuidePage ? app.persona.title : nil)
+        return SharedAnswer(question: question, answer: text, guide: message.phrases != nil ? "phrase" : isGuidePage ? app.persona.title : nil)
     }
 
     private func readAloud() {

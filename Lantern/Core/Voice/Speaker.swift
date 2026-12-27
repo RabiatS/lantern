@@ -55,6 +55,23 @@ final class Speaker {
         }
     }
 
+    /// Say one line in the language it is written in, a little slower.
+    func say(_ words: String, voice language: String, as id: UUID) {
+        stop()
+        openSession()
+        reading = id
+        let utterance = AVSpeechUtterance(string: words)
+        utterance.voice = VoiceOption.pick(from: VoiceOption.installed(), for: language, chosen: nil)
+            .flatMap { AVSpeechSynthesisVoice(identifier: $0.id) } ?? AVSpeechSynthesisVoice(language: language)
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.85
+        #if DEBUG
+        lastWasNatural = false
+        utterance.volume = volume
+        #endif
+        last = ObjectIdentifier(utterance)
+        synthesizer.speak(utterance)
+    }
+
     /// The natural voices know English only, and need the graphics chip to
     /// themselves and some room.
     private func canUseNatural(for lines: [String]) -> Bool {

@@ -1,0 +1,270 @@
+{
+  "allergies": {
+    "treeNuts": {
+      "english": "I have an allergy to tree nuts (walnuts, almonds, hazelnuts, cashews, pistachios and all others).",
+      "es": "Tengo alergia a todos los frutos secos de cáscara (nueces, almendras, avellanas, anacardos o nuez de la India, pistachos, etc.).",
+      "fr": "J'ai une allergie à tous les fruits à coque (noix, amandes, noisettes, noix de cajou, pistaches, etc.).",
+      "it": "Ho un'allergia a tutta la frutta a guscio (noci, mandorle, nocciole, anacardi, pistacchi, ecc.).",
+      "de": "Ich habe eine Allergie gegen alle Nüsse und Schalenfrüchte (Walnüsse, Mandeln, Haselnüsse, Cashewnüsse, Pistazien usw.).",
+      "pt": "Tenho alergia a todos os frutos de casca rija, nozes e castanhas (nozes, amêndoas, avelãs, castanha-de-caju, pistache ou pistácio, etc.).",
+      "ja": "ナッツ類（くるみ、アーモンド、ヘーゼルナッツ、カシューナッツ、ピスタチオなど、すべての木の実）のアレルギーがあります。",
+      "zh": "我对所有坚果过敏（包括核桃、杏仁、巴旦木、榛子、腰果、开心果等）。",
+      "ko": "모든 견과류(호두, 아몬드, 헤이즐넛, 캐슈너트, 피스타치오, 잣 등) 알레르기가 있어요."
+    },
+    "peanuts": {
+      "english": "I have an allergy to peanuts.",
+      "es": "Tengo alergia a los cacahuetes (cacahuates, maní).",
+      "fr": "J'ai une allergie aux cacahuètes (arachides).",
+      "it": "Ho un'allergia alle arachidi (noccioline).",
+      "de": "Ich habe eine Allergie gegen Erdnüsse.",
+      "pt": "Tenho alergia a amendoim.",
+      "ja": "ピーナッツ（落花生）のアレルギーがあります。",
+      "zh": "我对花生过敏。",
+      "ko": "땅콩 알레르기가 있어요."
+    },
+    "milk": {
+      "english": "I have an allergy to milk and dairy products.",
+      "es": "Tengo alergia a la leche y a los productos lácteos.",
+      "fr": "J'ai une allergie au lait et aux produits laitiers.",
+      "it": "Ho un'allergia al latte e ai latticini.",
+      "de": "Ich habe eine Allergie gegen Milch und Milchprodukte.",
+      "pt": "Tenho alergia a leite e laticínios.",
+      "ja": "牛乳と乳製品のアレルギーがあります。",
+      "zh": "我对牛奶和奶制品过敏。",
+      "ko": "우유와 유제품 알레르기가 있어요."
+    },
+    "eggs": {
+      "english": "I have an allergy to eggs.",
+      "es": "Tengo alergia a los huevos.",
+      "fr": "J'ai une allergie aux œufs.",
+      "it": "Ho un'allergia alle uova.",
+      "de": "Ich habe eine Allergie gegen Eier.",
+      "pt": "Tenho alergia a ovos.",
+      "ja": "卵のアレルギーがあります。",
+      "zh": "我对所有蛋类过敏（鸡蛋、鸭蛋、鹌鹑蛋、皮蛋、咸蛋等）。",
+      "ko": "계란, 메추리알 등 모든 알 종류에 알레르기가 있어요."
+    },
+    "fish": {
+      "english": "I have an allergy to fish.",
+      "es": "Tengo alergia al pescado.",
+      "fr": "J'ai une allergie au poisson.",
+      "it": "Ho un'allergia al pesce.",
+      "de": "Ich habe eine Allergie gegen Fisch.",
+      "pt": "Tenho alergia a peixe.",
+      "ja": "魚のアレルギーがあります。",
+      "zh": "我对鱼过敏。",
+      "ko": "생선 알레르기가 있어요."
+    },
+    "shellfish": {
+      "english": "I have an allergy to shellfish (shrimp, crab, lobster, mussels, oysters, squid, octopus and all others).",
+      "es": "Tengo alergia a todos los mariscos, crustáceos y moluscos (gambas o camarones, cangrejo, langosta, mejillones, ostras, calamares, pulpo, etc.).",
+      "fr": "J'ai une allergie à tous les crustacés et mollusques (crevettes, crabe, homard, moules, huîtres, calamars, poulpe, etc.).",
+      "it": "Ho un'allergia a tutti i crostacei e i molluschi (gamberi, granchio, aragosta, cozze, ostriche, calamari, polpo, ecc.).",
+      "de": "Ich habe eine Allergie gegen alle Krebstiere und Weichtiere (Garnelen, Krebse, Hummer, Muscheln, Austern, Tintenfisch, Oktopus usw.).",
+      "pt": "Tenho alergia a todos os crustáceos e moluscos, mariscos e frutos do mar (camarão, caranguejo, lagosta, mexilhão, ostras, lula, polvo, etc.).",
+      "ja": "甲殻類（えび、かに、ロブスターなど）、貝類（ムール貝、牡蠣など）、いか、たこなどのアレルギーがあります。",
+      "zh": "我对所有甲壳类和软体类海鲜过敏（虾、蟹、龙虾、青口、生蚝、扇贝、鱿鱼、墨鱼、章鱼等），都不能吃。",
+      "ko": "갑각류(새우, 게, 랍스터 등), 조개류(홍합, 굴, 전복 등), 오징어, 문어, 낙지, 주꾸미 등 모든 연체류에 알레르기가 있어요."
+    },
+    "wheat": {
+      "english": "I have an allergy to wheat and gluten.",
+      "es": "Tengo alergia al trigo y al gluten.",
+      "fr": "J'ai une allergie au blé et au gluten.",
+      "it": "Ho un'allergia al grano e al glutine.",
+      "de": "Ich habe eine Allergie gegen Weizen und Gluten.",
+      "pt": "Tenho alergia a trigo e glúten.",
+      "ja": "小麦とグルテンのアレルギーがあります。",
+      "zh": "我对小麦和麸质过敏，不能吃含小麦、大麦、黑麦的食物。",
+      "ko": "밀과 글루텐 알레르기가 있어요."
+    },
+    "sesame": {
+      "english": "I have an allergy to sesame.",
+      "es": "Tengo alergia al sésamo (ajonjolí).",
+      "fr": "J'ai une allergie au sésame.",
+      "it": "Ho un'allergia al sesamo.",
+      "de": "Ich habe eine Allergie gegen Sesam.",
+      "pt": "Tenho alergia a gergelim (sésamo).",
+      "ja": "ごまのアレルギーがあります。",
+      "zh": "我对芝麻过敏。",
+      "ko": "참깨 알레르기가 있어요."
+    },
+    "soy": {
+      "english": "I have an allergy to soy.",
+      "es": "Tengo alergia a la soja (soya).",
+      "fr": "J'ai une allergie au soja.",
+      "it": "Ho un'allergia alla soia.",
+      "de": "Ich habe eine Allergie gegen Soja.",
+      "pt": "Tenho alergia a soja.",
+      "ja": "大豆のアレルギーがあります。",
+      "zh": "我对大豆过敏。",
+      "ko": "대두(콩) 알레르기가 있어요."
+    },
+    "penicillin": {
+      "english": "I have an allergy to penicillin.",
+      "es": "Tengo alergia a la penicilina.",
+      "fr": "J'ai une allergie à la pénicilline.",
+      "it": "Ho un'allergia alla penicillina.",
+      "de": "Ich habe eine Allergie gegen Penicillin.",
+      "pt": "Tenho alergia a penicilina.",
+      "ja": "ペニシリンのアレルギーがあります。",
+      "zh": "我对青霉素过敏。",
+      "ko": "페니실린 알레르기가 있어요."
+    },
+    "beeStings": {
+      "english": "I have an allergy to bee stings.",
+      "es": "Tengo alergia a las picaduras de abeja.",
+      "fr": "J'ai une allergie aux piqûres d'abeille.",
+      "it": "Ho un'allergia alle punture d'ape.",
+      "de": "Ich habe eine Allergie gegen Bienenstiche.",
+      "pt": "Tenho alergia a picadas de abelha.",
+      "ja": "蜂に刺されるとアレルギー反応が出ます。",
+      "zh": "我对蜜蜂蜇伤过敏。",
+      "ko": "벌에 쏘이면 알레르기 반응이 일어나요."
+    },
+    "anyFood": {
+      "english": "I have a food allergy.",
+      "es": "Tengo una alergia alimentaria.",
+      "fr": "J'ai une allergie alimentaire.",
+      "it": "Ho un'allergia alimentare.",
+      "de": "Ich habe eine Lebensmittelallergie.",
+      "pt": "Tenho uma alergia alimentar.",
+      "ja": "食物アレルギーがあります。",
+      "zh": "我有食物过敏。",
+      "ko": "음식 알레르기가 있어요."
+    },
+    "smallAmount": {
+      "english": "Even a small amount is dangerous for me.",
+      "es": "Incluso una cantidad pequeña es peligrosa para mí.",
+      "fr": "Même une petite quantité est dangereuse pour moi.",
+      "it": "Anche una piccola quantità è pericolosa per me.",
+      "de": "Schon eine kleine Menge ist für mich gefährlich.",
+      "pt": "Mesmo uma pequena quantidade é perigosa para mim.",
+      "ja": "少しの量でも、私には危険です。",
+      "zh": "即使一点点，对我也很危险。",
+      "ko": "아주 적은 양도 저에게는 위험해요."
+    },
+    "canIEat": {
+      "english": "Can I eat this?",
+      "es": "¿Puedo comer esto?",
+      "fr": "Est-ce que je peux manger ça ?",
+      "it": "Posso mangiare questo?",
+      "de": "Kann ich das essen?",
+      "pt": "Posso comer isto?",
+      "ja": "これは食べても大丈夫ですか？",
+      "zh": "这个我能吃吗？",
+      "ko": "이거 먹어도 되나요?"
+    }
+  },
+  "emergencies": {
+    "help": {
+      "english": "Help!",
+      "es": "¡Ayuda!",
+      "fr": "Au secours !",
+      "it": "Aiuto!",
+      "de": "Hilfe!",
+      "pt": "Socorro!",
+      "ja": "助けて！",
+      "zh": "救命！",
+      "ko": "도와주세요!"
+    },
+    "ambulance": {
+      "english": "Please call an ambulance.",
+      "es": "Llame a una ambulancia, por favor.",
+      "fr": "Appelez une ambulance, s'il vous plaît.",
+      "it": "Chiami un'ambulanza, per favore.",
+      "de": "Rufen Sie bitte einen Krankenwagen.",
+      "pt": "Chame uma ambulância, por favor.",
+      "ja": "救急車を呼んでください。",
+      "zh": "请叫救护车。",
+      "ko": "구급차를 불러 주세요."
+    },
+    "doctor": {
+      "english": "I need a doctor.",
+      "es": "Necesito un médico.",
+      "fr": "J'ai besoin d'un médecin.",
+      "it": "Ho bisogno di un medico.",
+      "de": "Ich brauche einen Arzt.",
+      "pt": "Preciso de um médico.",
+      "ja": "医者に診てもらいたいです。",
+      "zh": "我需要看医生。",
+      "ko": "의사가 필요해요."
+    },
+    "hospital": {
+      "english": "Where is the hospital?",
+      "es": "¿Dónde está el hospital?",
+      "fr": "Où est l'hôpital ?",
+      "it": "Dov'è l'ospedale?",
+      "de": "Wo ist das Krankenhaus?",
+      "pt": "Onde fica o hospital?",
+      "ja": "病院はどこですか？",
+      "zh": "医院在哪里？",
+      "ko": "병원이 어디예요?"
+    },
+    "pharmacy": {
+      "english": "Where is the pharmacy?",
+      "es": "¿Dónde está la farmacia?",
+      "fr": "Où est la pharmacie ?",
+      "it": "Dov'è la farmacia?",
+      "de": "Wo ist die Apotheke?",
+      "pt": "Onde fica a farmácia?",
+      "ja": "薬局はどこですか？",
+      "zh": "药店在哪里？",
+      "ko": "약국이 어디예요?"
+    },
+    "police": {
+      "english": "Please call the police.",
+      "es": "Llame a la policía, por favor.",
+      "fr": "Appelez la police, s'il vous plaît.",
+      "it": "Chiami la polizia, per favore.",
+      "de": "Rufen Sie bitte die Polizei.",
+      "pt": "Chame a polícia, por favor.",
+      "ja": "警察を呼んでください。",
+      "zh": "请报警。",
+      "ko": "경찰을 불러 주세요."
+    },
+    "breathing": {
+      "english": "I cannot breathe.",
+      "es": "No puedo respirar.",
+      "fr": "Je n'arrive pas à respirer.",
+      "it": "Non riesco a respirare.",
+      "de": "Ich bekomme keine Luft.",
+      "pt": "Não consigo respirar.",
+      "ja": "息ができません。",
+      "zh": "我喘不过气来。",
+      "ko": "숨을 못 쉬겠어요."
+    },
+    "injector": {
+      "english": "I need my epinephrine injector.",
+      "es": "Necesito mi autoinyector de adrenalina.",
+      "fr": "J'ai besoin de mon auto-injecteur d'adrénaline.",
+      "it": "Ho bisogno del mio autoiniettore di adrenalina.",
+      "de": "Ich brauche meinen Adrenalin-Autoinjektor.",
+      "pt": "Preciso do meu autoinjetor de adrenalina.",
+      "ja": "アドレナリン自己注射薬（エピペン）が必要です。",
+      "zh": "我需要肾上腺素自动注射笔。",
+      "ko": "에피네프린 자가주사기가 필요해요."
+    },
+    "diabetes": {
+      "english": "I have diabetes.",
+      "es": "Tengo diabetes.",
+      "fr": "J'ai du diabète.",
+      "it": "Ho il diabete.",
+      "de": "Ich habe Diabetes.",
+      "pt": "Tenho diabetes.",
+      "ja": "糖尿病があります。",
+      "zh": "我有糖尿病。",
+      "ko": "당뇨병이 있어요."
+    },
+    "chestPain": {
+      "english": "I have chest pain.",
+      "es": "Me duele el pecho.",
+      "fr": "J'ai mal à la poitrine.",
+      "it": "Ho dolore al petto.",
+      "de": "Ich habe Schmerzen in der Brust.",
+      "pt": "Estou com dor no peito.",
+      "ja": "胸が痛いです。",
+      "zh": "我胸口疼。",
+      "ko": "가슴이 아파요."
+    }
+  }
+}
