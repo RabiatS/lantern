@@ -16,8 +16,8 @@ struct RootView: View {
             case "download": WelcomeView(path: [.pick, .download(ModelCatalog.llama3_2_1B)])
             case "guide":
                 GuidePages(title: "First aid guide", passages: Array((app.guides?.passages(in: .firstAid) ?? []).dropFirst().prefix(2)))
-            case "tyre-steps":
-                StepView(title: "Roadside", steps: ReplyBlocks.steps(fromGuide: app.guides?.passages(in: .roadside).first { $0.title == "Flat tyre" }?.text ?? "Loading. The guide."), origin: "From the guide", offersCall: true)
+            case "tire-steps":
+                StepView(title: "Roadside", steps: ReplyBlocks.steps(fromGuide: app.guides?.passages(in: .roadside).first { $0.title == "Flat tire" }?.text ?? "Loading. The guide."), origin: "From the guide", offersCall: true)
             case "step":
                 StepView(title: "First aid", steps: ReplyBlocks.steps(fromGuide: app.guides?.passages(in: .firstAid).first { $0.title == "Severe bleeding" }?.text ?? "Loading. The guide."), origin: "From the guide", offersCall: true)
             #if os(iOS)

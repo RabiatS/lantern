@@ -30,7 +30,7 @@ nonisolated enum HubError: LocalizedError {
         switch self {
         case .badResponse: "The Hugging Face reply could not be read."
         case .httpStatus(let code, let what): "Hugging Face answered \(code) for \(what)."
-        case .gated(let repo): "\(repo) requires accepting a licence on huggingface.co, which this app cannot do for you."
+        case .gated(let repo): "\(repo) requires accepting a license on huggingface.co, which this app cannot do for you."
         case .noWeights(let repo): "\(repo) has no safetensors weights."
         }
     }

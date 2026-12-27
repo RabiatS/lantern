@@ -22,8 +22,8 @@ device() {
   xcrun simctl ui "$name" appearance light; sleep 1
   shoot packing --scene=packing
   shoot chats --screen=chats --scene=packing
-  if [[ $kind == phone ]]; then shoot steps --screen=tyre-steps; shoot helpers --screen=helpers
-  else shoot tyre --scene=tyre; fi
+  if [[ $kind == phone ]]; then shoot steps --screen=tire-steps; shoot helpers --screen=helpers
+  else shoot tire --scene=tire; fi
   xcrun simctl ui "$name" appearance dark; sleep 1
   shoot home-d
   shoot device-d --screen=device
@@ -39,6 +39,8 @@ mac() {
   "$PRODUCTS/Debug/Lantern.app/Contents/MacOS/Lantern" --preview "--snapshot=$TMP/shot-$1.png" "${@:2}" >/dev/null 2>&1
   mv "$TMP/shot-$1.png" "$OUT/mac-$1.png"
 }
+caffeinate -u -t 40 &  # an awake screen, or the windows come back empty
+sleep 1
 mac home-d --look=dark
-mac tyre-d --scene=tyre --readings --look=dark
+mac tire-d --scene=tire --readings --look=dark
 mac packing --scene=packing --look=light

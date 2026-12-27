@@ -59,7 +59,7 @@ nonisolated struct BenchmarkRunner: Sendable {
         "Write a limerick about a resistor.",
         "List five uses for a 555 timer, one line each.",
         "What is Ohm's law? Give one worked example.",
-        "Summarise the plot of Hamlet in one paragraph.",
+        "Summarize the plot of Hamlet in one paragraph.",
     ]
 
     static let sustainedPrompt =

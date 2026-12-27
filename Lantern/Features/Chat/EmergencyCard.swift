@@ -56,7 +56,7 @@ private struct EmergencyCall<Content: View>: View {
             .alert("Open the Phone app and dial \(Emergency.number)", isPresented: $failed) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("Lantern could not start the call from here. On most mobile phones, 112 also reaches emergency services.")
+                Text("Lantern could not start the call from here. On most cell phones, 112 also reaches emergency services.")
             }
     }
 }

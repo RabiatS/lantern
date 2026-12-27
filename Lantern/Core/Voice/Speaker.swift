@@ -272,10 +272,10 @@ nonisolated enum SpokenReply {
     }
 
     private static let units = [
-        ("°\\s*C", "degrees Celsius"), ("°\\s*F", "degrees Fahrenheit"), ("km/h", "kilometres an hour"), ("mph", "miles an hour"),
-        ("km", "kilometres"), ("cm", "centimetres"), ("mm", "millimetres"), ("m", "metres"), ("ft", "feet"),
+        ("°\\s*C", "degrees Celsius"), ("°\\s*F", "degrees Fahrenheit"), ("km/h", "kilometers an hour"), ("mph", "miles an hour"),
+        ("km", "kilometers"), ("cm", "centimeters"), ("mm", "millimeters"), ("m", "meters"), ("ft", "feet"),
         ("kg", "kilograms"), ("mg", "milligrams"), ("g", "grams"), ("lbs?", "pounds"), ("oz", "ounces"),
-        ("ml", "millilitres"), ("mL", "millilitres"), ("[lL]", "litres"), ("tbsp", "tablespoons"), ("tsp", "teaspoons"),
+        ("ml", "milliliters"), ("mL", "milliliters"), ("[lL]", "liters"), ("tbsp", "tablespoons"), ("tsp", "teaspoons"),
         ("hrs?", "hours"), ("mins?", "minutes"), ("secs?", "seconds"),
     ]
 

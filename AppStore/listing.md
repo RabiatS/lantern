@@ -38,7 +38,7 @@ KNOW BEFORE YOU DOWNLOAD
 Lantern reads your device's memory, space and chip, then tells you which models fit easily, which are a tight fit and which will not run. The smallest writing model is under 700 MB.
 
 SEE WHAT IT IS DOING
-Watch the writing speed, the memory in use and the temperature. See an estimate of the water and energy saved compared with a data centre, with the working shown. Lantern writes ahead of your reading, then rests the chip to stay cooler.
+Watch the writing speed, the memory in use and the temperature. See an estimate of the water and energy saved compared with a data center, with the working shown. Lantern writes ahead of your reading, then rests the chip to stay cooler.
 
 PRIVATE BECAUSE OF HOW IT IS BUILT
 • No account, no ads, no analytics, no tracking.
@@ -68,7 +68,7 @@ ASK ANYTHING, WITH NO CONNECTION
 • Share an answer as a card or as text, only when you choose to.
 
 WATCH YOUR MAC THINK
-Open live readings beside the chat: writing speed, graphics chip, processor, memory, temperature and battery. See an estimate of the water and energy saved compared with a data centre, with the working shown.
+Open live readings beside the chat: writing speed, graphics chip, processor, memory, temperature and battery. See an estimate of the water and energy saved compared with a data center, with the working shown.
 
 HELPERS FOR WHEREVER YOU ARE
 Roadside, First aid and Outdoors open the matching page from guides built into the app, word for word, before the model writes anything. There are helpers for homework, travel, days out, electronics and plain curiosity too.
@@ -118,4 +118,4 @@ First release.
 
 - [ ] Someone with first aid training has read the first aid guide. Until then nothing here may call the guides "reviewed", and no screenshot shows first aid steps.
 - [ ] The emergency numbers are checked for every country the app is sold in.
-- [ ] If Lantern will earn money, register at stability.ai/community-license first. The drawing model's licence asks for it. It is free under US $1M a year.
+- [ ] If Lantern will earn money, register at stability.ai/community-license first. The drawing model's license asks for it. It is free under US $1M a year.

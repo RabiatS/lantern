@@ -61,7 +61,7 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
         case .curious: "What you would have searched"
         case .dayOut: "Lists, packing, quick answers"
         case .tutor: "Explains it, then lets you try"
-        case .roadside: "Flat tyre, dead battery, staying safe"
+        case .roadside: "Flat tire, dead battery, staying safe"
         case .firstAid: "Steps while help is on the way"
         case .outdoors: "Lost, cold or out of water"
         case .travel: "Phrases and getting unstuck"
@@ -93,10 +93,10 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
     var starters: [String] {
         let more: [String] = switch self {
         case .general: ["Help me write a short, kind message", "Give me three ideas for dinner"]
-        case .curious: ["Why do cats purr?", "How do noise-cancelling headphones work?"]
+        case .curious: ["Why do cats purr?", "How do noise-canceling headphones work?"]
         case .dayOut: ["What do I pack for one night away?", "What should I check before leaving home?"]
         case .tutor: ["Explain fractions with an example", "Quiz me on photosynthesis"]
-        case .roadside: ["I have a flat tyre", "My engine is overheating"]
+        case .roadside: ["I have a flat tire", "My engine is overheating"]
         case .firstAid: ["Someone has burned their hand", "Someone is choking"]
         case .outdoors: ["How do I make water safe to drink?", "How do I signal for help?"]
         case .travel: ["I missed the last train", "How do I say I am allergic to nuts in French?"]
@@ -166,7 +166,7 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
         case .outdoors:
             "You are an outdoors survival guide on a \(Platform.device) with no internet. The person may be "
                 + "lost, cold, hurt, or out of water. Priorities in order: stay put if lost, shelter "
-                + "and warmth, water, signalling for help, then food. Give short numbered steps and "
+                + "and warmth, water, signaling for help, then food. Give short numbered steps and "
                 + "plain reasons. Ask one question at a time about terrain, weather and supplies. "
                 + "Warn clearly about hypothermia, dehydration and moving in the dark. Keep every "
                 + "answer under 120 words."
@@ -188,7 +188,7 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
 
         case .fieldNotes:
             "You turn rough text into clean notes on a \(Platform.device) with no internet. When given "
-                + "rambling text, reply only with the organised version: a bulleted list, a short "
+                + "rambling text, reply only with the organized version: a bulleted list, a short "
                 + "summary, or a to-do list with any dates and names kept exactly as written. Do not "
                 + "add information. Do not comment. If the input is a question, answer it briefly."
 

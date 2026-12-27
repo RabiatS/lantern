@@ -31,7 +31,7 @@ struct SavedView: View {
                 Reading(label: "Energy saved, estimate", value: String(format: "%.1f", app.impact.wattHoursSaved), unit: "Wh" + charges)
                 Reading(label: "Words kept here", value: (app.impact.charactersKeptOnPhone / 5).formatted())
                 Hairline()
-                Text("Replies and words are counted. Water and energy are estimates, set against a typical data centre reply.")
+                Text("Replies and words are counted. Water and energy are estimates, set against a typical data center reply.")
                     .font(Theme.Face.note)
                     .foregroundStyle(Theme.muted)
                     .padding(.top, Theme.Space.l)

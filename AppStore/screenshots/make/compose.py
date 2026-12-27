@@ -24,13 +24,13 @@ PHONE = [
 PAD = [
     ("1-home", "home-d", "AI that works with no signal", True),
     ("2-answer", "packing", "Ask anything. It stays with you", False),
-    ("3-guide", "tyre", "Guides that work with no signal", False),
+    ("3-guide", "tire", "Guides that work with no signal", False),
     ("4-readings", "device-d", "See what your iPad is doing", True),
     ("5-chats", "chats", "Chats that delete themselves", False),
 ]
 MAC = [
     ("1-home", "home-d", "AI that works with no signal", True),
-    ("2-readings", "tyre-d", "Watch your Mac think", True),
+    ("2-readings", "tire-d", "Watch your Mac think", True),
     ("3-answer", "packing", "Ask anything. It stays on your Mac", False),
 ]
 
@@ -58,16 +58,21 @@ img{{display:block;width:100%;border-radius:{ri}px}}
 
 def picture(folder, prefix, shot, w, h, size, top, st, sw, r, e):
     name, capture, line, dark = shot
+    shot_file = RAW / f"{prefix}-{capture}.png"
+    if not shot_file.is_file():
+        raise SystemExit(f"no capture {shot_file.name}")
+    # A sleeping or locked Mac hands back a see-through window.
+    middle = Image.open(shot_file).convert("RGBA")
+    if middle.getpixel((middle.width // 2, middle.height // 2))[3] < 255:
+        raise SystemExit(f"{shot_file.name} is empty: wake and unlock the Mac, then capture again")
     edge = (f"padding:{e}px;background:#101012;box-shadow:0 0 0 {max(2, e // 7)}px {'#4a4a4e' if dark else '#2b2b2e'},"
             f"0 {w // 26}px {w // 11}px rgba(0,0,0,{.6 if dark else .22})") if e else \
            f"box-shadow:0 0 0 2px {'#3a3a3d' if dark else '#d4d4d8'},0 50px 130px rgba(0,0,0,{.7 if dark else .24})"
     page = PAGE.format(w=w, h=h, ground="#000" if dark else "#f5f5f5", ink="#f5f5f7" if dark else "#1d1d1f",
                        glow="rgba(255,160,70,.50)" if dark else "rgba(255,176,92,.55)",
                        lt=int(st - h * .16), lw=int(w * 1.5), lh=int(h * .55), top=top, size=size, st=st, sw=sw,
-                       r=r, ri=max(r - e, 0), edge=edge, line=line, src=(RAW / f"{prefix}-{capture}.png").as_uri())
+                       r=r, ri=max(r - e, 0), edge=edge, line=line, src=shot_file.as_uri())
     out = OUT / folder / f"{name}.png"
-    if not (RAW / f"{prefix}-{capture}.png").is_file():
-        raise SystemExit(f"no capture {prefix}-{capture}.png")
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         source = pathlib.Path(tmp, "page.html")

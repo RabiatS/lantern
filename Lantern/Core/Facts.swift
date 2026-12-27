@@ -24,15 +24,15 @@ nonisolated enum Facts {
         "MLX, the software running the model, was built by Apple's machine learning research team and is open source.",
         "A model with more numbers is not always smarter. Newer training data and better methods matter as much as size.",
         "The model cannot count reliably or do long arithmetic, because it was trained on text, not on a calculator.",
-        "When the model \"forgets\" the start of a long chat, it is because its window filled up. Lantern summarises the older part so the gist stays.",
+        "When the model \"forgets\" the start of a long chat, it is because its window filled up. Lantern summarizes the older part so the gist stays.",
         "Every persona is just a paragraph of instructions the model reads before your message. You could write your own.",
         "The model has no sense of time passing. Ask it what time it is and it will guess.",
-        "Models are best at language: rewriting, summarising, explaining, drafting. Treat facts from them as a lead, not an answer.",
+        "Models are best at language: rewriting, summarizing, explaining, drafting. Treat facts from them as a lead, not an answer.",
         "The warmth you feel after a long session is the graphics chip working flat out. iOS slows it down before it gets too hot.",
         "\"Hallucination\" is the polite word for the model inventing something that sounds right. Smaller models do it more; asking for sources does not stop it.",
         "The weights on this \(Platform.device) were checked against the publisher's checksum when they were downloaded, so you have exactly what was published.",
         "The model was trained mostly on English text, so it is better in English than in other languages, and better at common topics than rare ones.",
-        "A one-billion-number model can write a reply in the time it takes a server request to travel to a data centre and back.",
+        "A one-billion-number model can write a reply in the time it takes a server request to travel to a data center and back.",
     ]
 
     static func random() -> String {

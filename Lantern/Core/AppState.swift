@@ -301,12 +301,12 @@ final class AppState {
             current = Self.previewPacking
             persona = .dayOut
             history = [current] + Self.previewHistory
-        case "tyre":
+        case "tire":
             // The guide's own page, as `send` shows it.
-            let page = GuideLibrary().passages(in: .roadside).first { $0.title == "Flat tyre" }
+            let page = GuideLibrary().passages(in: .roadside).first { $0.title == "Flat tire" }
             var tyre = Conversation(modelId: selectedEntry.id, messages: [
-                ChatMessage(role: .user, text: "I have a flat tyre. What do I do?"),
-                ChatMessage(role: .assistant, text: ReplyBlocks.numbered(fromGuide: page?.text ?? ""), sources: ["Flat tyre"]),
+                ChatMessage(role: .user, text: "I have a flat tire. What do I do?"),
+                ChatMessage(role: .assistant, text: ReplyBlocks.numbered(fromGuide: page?.text ?? ""), sources: ["Flat tire"]),
             ])
             tyre.persona = .roadside
             tyre.refreshTitle()
@@ -926,7 +926,7 @@ final class AppState {
             guard !Task.isCancelled, current.id == chat else { return }
             current.messages.append(ChatMessage(
                 role: .system,
-                text: "Older messages were summarised to keep the conversation going: " + summary))
+                text: "Older messages were summarized to keep the conversation going: " + summary))
             persist()
         } catch is CancellationError {
         } catch EngineError.nothingToCompact {
