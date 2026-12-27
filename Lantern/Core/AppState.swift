@@ -156,6 +156,21 @@ final class AppState {
     /// No model runs on this chip. The written guides and the phrases still do.
     var guidesOnly: Bool { !usingApple && (!device.hasMetal || !device.hasAppleGPU || device.tier == .unsupported) }
 
+    /// Who writes the replies right now.
+    var writer: AboutItself.Writer {
+        usingApple ? .apple : guidesOnly ? .guides : .model(selectedEntry)
+    }
+
+    /// The model in a few words, for under a title: what it is good for, then
+    /// its name. Nil where no model runs.
+    var writerName: String? {
+        switch writer {
+        case .guides: nil
+        case .apple: "Apple Intelligence"
+        case .model(let entry): entry.job == entry.displayName ? entry.displayName : "\(entry.job), \(entry.displayName)"
+        }
+    }
+
     /// Nothing asked yet and no helper picked: the lantern has the screen.
     var isHome: Bool { current.messages.isEmpty && persona == .general }
 
@@ -798,6 +813,14 @@ final class AppState {
                 // Retrieval is a few milliseconds of BM25 plus one sentence
                 // embedding, off the main actor.
                 var hits: [RetrievedPassage] = []
+                // It must not guess what it is, or who made it.
+                if imageURL == nil, let about = AboutItself.answer(to: prompt, writer: writer, device: Platform.product) {
+                    update(assistant.id) { $0.text = about }
+                    streamingMessageId = nil
+                    persist()
+                    resetEngineConversation()
+                    return
+                }
                 // Allergies and emergencies in another language are answered
                 // here, not by a model: nobody can check words they do not speak.
                 if imageURL == nil, let phrases = Phrasebook.answer(to: prompt, after: Array(asked), travelling: persona == .travel) {

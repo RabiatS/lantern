@@ -12,6 +12,7 @@ struct HomeView: View {
     let light: LanternLight
     let pick: (Persona) -> Void
     let more: () -> Void
+    var putKeyboardAway: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 0) {
@@ -28,6 +29,15 @@ struct HomeView: View {
         }
         .padding(.bottom, Theme.Space.m)
         .animation(Theme.Motion.settle, value: typing)
+        // A tap or a swipe down anywhere above the keyboard also puts it away.
+        .contentShape(Rectangle())
+        .gesture(TapGesture().onEnded { putKeyboardAway() }, isEnabled: typing)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 16).onChanged { drag in
+                if drag.translation.height > 16, drag.translation.height > abs(drag.translation.width) { putKeyboardAway() }
+            },
+            isEnabled: typing
+        )
         .allowsHitTesting(active)
         .accessibilityHidden(!active)
     }

@@ -22,6 +22,8 @@ struct ChatView: View {
                     withAnimation(Theme.Motion.settle) { app.newConversation(with: persona) }
                 } more: {
                     showHelpers = true
+                } putKeyboardAway: {
+                    composing = false
                 }
                 .readableColumn()
                 if !isHome {
@@ -63,7 +65,11 @@ struct ChatView: View {
     @ToolbarContentBuilder
     private func toolbar(isHome: Bool) -> some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            if isHome {
+            if isHome, keyboard.height > 0 {
+                // The keyboard covers the shortcuts, so the way back to them
+                // sits where every other screen has its own. The draft stays.
+                Button("Go back", systemImage: "chevron.left") { composing = false }
+            } else if isHome {
                 Button("Chats", systemImage: "line.3.horizontal") { path.append(.chats) }
             } else {
                 Button("Home", systemImage: "chevron.left") {
@@ -75,9 +81,19 @@ struct ChatView: View {
         if !isHome {
             ToolbarItem(placement: .principal) {
                 Button { showHelpers = true } label: {
-                    Text(app.persona == .general ? "Lantern" : app.persona.title)
-                        .font(Theme.Face.head)
-                        .foregroundStyle(Theme.ink)
+                    VStack(spacing: 1) {
+                        Text(app.persona == .general ? "Lantern" : app.persona.title)
+                            .font(Theme.Face.head)
+                            .foregroundStyle(Theme.ink)
+                        // Quiet on purpose: there for whoever looks for it.
+                        if let writer = app.writerName {
+                            Text(writer)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.muted)
+                        }
+                    }
+                    .lineLimit(1)
+                    .accessibilityElement(children: .combine)
                 }
                 .accessibilityHint("Change helper")
             }

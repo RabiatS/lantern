@@ -68,7 +68,16 @@ struct Composer: View {
         .animation(Theme.Motion.settle, value: app.pendingImage == nil)
         .onChange(of: dictation.words) { draft = SpokenWords.join(typed, dictation.words) }
         // Typing takes over from talking.
-        .onChange(of: draft) {
+        .onChange(of: draft) { old, new in
+            #if os(iOS)
+            // The keyboard's send key types a new line in a box that can grow,
+            // whatever it says on it. Take the line back and send.
+            if Draft.isSendKey(from: old, to: new) {
+                draft = old
+                if canSend { send() }
+                return
+            }
+            #endif
             if dictation.state == .listening, draft != SpokenWords.join(typed, dictation.words) {
                 Task { await dictation.finish() }
             }
@@ -267,5 +276,19 @@ struct Composer: View {
         #if os(iOS)
         composing.wrappedValue = false
         #endif
+    }
+}
+
+nonisolated enum Draft {
+    /// Whether the only change is one new line, typed anywhere in the text.
+    /// Pasted text with lines in it is left alone.
+    static func isSendKey(from old: String, to new: String) -> Bool {
+        guard new.utf16.count == old.utf16.count + 1 else { return false }
+        let start = zip(old, new).prefix { $0 == $1 }.count
+        let place = new.index(new.startIndex, offsetBy: start)
+        guard new[place] == "\n" else { return false }
+        var without = new
+        without.remove(at: place)
+        return without == old
     }
 }

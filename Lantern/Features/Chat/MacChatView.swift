@@ -49,6 +49,7 @@ struct MacChatView: View {
                 return true
             } isTargeted: { dropTargeted = $0 }
             .navigationTitle(isHome || app.persona == .general ? "Lantern" : app.persona.title)
+            .navigationSubtitle(isHome ? "" : app.writerName ?? "")
             .toolbar { toolbar }
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             .inspector(isPresented: $app.showsReadings) {
