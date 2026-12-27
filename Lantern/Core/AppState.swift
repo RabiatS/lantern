@@ -151,10 +151,19 @@ final class AppState {
     /// The welcome screen shows until a model is on the phone and the person
     /// has tapped Start once. Deleting every model brings it back.
     private var welcomed = UserDefaults.standard.bool(forKey: "lantern.welcomed")
-    var showWelcome: Bool { !isPreview && (!welcomed || (store.installedEntries.isEmpty && !usingApple)) }
+    var showWelcome: Bool { !isPreview && (!welcomed || (store.installedEntries.isEmpty && !usingApple && !guidesOnly)) }
+
+    /// No model runs on this chip. The written guides and the phrases still do.
+    var guidesOnly: Bool { !usingApple && (!device.hasMetal || !device.hasAppleGPU || device.tier == .unsupported) }
 
     /// Nothing asked yet and no helper picked: the lantern has the screen.
     var isHome: Bool { current.messages.isEmpty && persona == .general }
+
+    /// Questions to tap. Without a model, only ones that have an answer.
+    func starters(for persona: Persona) -> [String] {
+        guard guidesOnly, persona.guide == nil else { return persona.starters }
+        return persona.starters.filter { Phrasebook.answer(to: $0, travelling: persona == .travel) != nil }
+    }
 
     /// What the lantern should be showing right now.
     var light: LanternLight {
@@ -234,7 +243,7 @@ final class AppState {
     /// The passages a reply was written from, best match first.
     func passages(for message: ChatMessage) -> [Passage] {
         guard let guide = persona.guide, let guides, let titles = message.sources else { return [] }
-        let all = guides.passages(in: guide)
+        let all = guidesOnly ? Guide.allCases.flatMap { guides.passages(in: $0) } : guides.passages(in: guide)
         return titles.compactMap { title in all.first { $0.title == title } }
     }
 
@@ -430,7 +439,7 @@ final class AppState {
     /// The thing to check before leaving Wi-Fi: is the chosen model on the phone.
     /// Apple's model counts once it is available; iOS keeps it resident.
     var readyForOffline: Bool {
-        usingApple || store.installedModel(for: selectedEntry) != nil
+        usingApple || guidesOnly || store.installedModel(for: selectedEntry) != nil
     }
 
     /// Days until a conversation is deleted, rounded up. Zero means today.
@@ -656,6 +665,38 @@ final class AppState {
         if helper != persona { persona = helper } else { resetEngineConversation() }
     }
 
+    /// The answer on a device whose chip runs no model: the page that fits, from
+    /// whichever guide has it, or a plain word about what does work here.
+    private func answerFromGuides(_ prompt: String, into id: UUID) async {
+        let library = await library.value
+        let open = persona.guide
+        // Every guide, whichever is open: in First aid alone, "flat tire"
+        // finds "lay them flat".
+        let guides = Guide.allCases
+        // "Tell me a joke" is not about where you told people you would be.
+        let query = prompt.replacing(/(?i)^\s*(please )?(can you |could you )?(tell|show|give) me( about)?\s/, with: "")
+        let found = await Task.detached {
+            guides.compactMap { guide in library.retrieve(query, in: guide).first.map { (guide, $0) } }.max { $0.1.score < $1.1.score }
+        }.value
+        guard !Task.isCancelled else { return }
+        if let (guide, best) = found, best.score >= GuideLibrary.clearMatch {
+            if open != guide, let helper = Persona.allCases.first(where: { $0.guide == guide }) { persona = helper }
+            update(id) {
+                $0.sources = [best.passage.title]
+                $0.text = ReplyBlocks.numbered(fromGuide: best.passage.text)
+            }
+        } else {
+            update(id) { $0.text = Self.guidesOnlyReply(in: open) }
+        }
+        streamingMessageId = nil
+        persist()
+    }
+
+    static func guidesOnlyReply(in guide: Guide?) -> String {
+        if guide != nil { return "No page in this guide fits that. Try the problem in a few words, like \u{201C}bleeding\u{201D} or \u{201C}flat tire\u{201D}. If someone is in danger, call for help now." }
+        return "\(DeviceCapability.chipReason) Lantern can still open its First aid, Roadside and Outdoors guides, and its allergy and emergency phrases for travel. Those are built in and work with no internet."
+    }
+
     /// Point the engine at the conversation on screen. Cheap: the KV cache is
     /// dropped and rebuilt from the message list on the next send.
     private func resetEngineConversation() {
@@ -750,6 +791,10 @@ final class AppState {
                     streamingMessageId = nil
                     persist()
                     resetEngineConversation()
+                    return
+                }
+                if guidesOnly {
+                    await answerFromGuides(prompt, into: assistant.id)
                     return
                 }
                 if let guide {

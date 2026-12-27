@@ -109,6 +109,8 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
 
     /// The five on the home screen; the rest are one tap further.
     static let onHome: [Persona] = [.firstAid, .roadside, .outdoors, .travel, .tutor]
+    /// The ones that work where no model does.
+    static let withoutModel: [Persona] = [.firstAid, .roadside, .outdoors, .travel]
 
     /// The bundled guide a persona answers from. Retrieval runs on every send
     /// and the passages go into the prompt ahead of the question.

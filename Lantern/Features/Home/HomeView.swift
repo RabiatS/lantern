@@ -75,9 +75,11 @@ enum FirstLight {
 }
 
 private struct HomeTitle: View {
+    @Environment(AppState.self) private var app
+
     var body: some View {
         VStack(alignment: Self.alignment, spacing: 2) {
-            Text("Ask anything.").titleStyle()
+            Text(app.guidesOnly ? "What do you need?" : "Ask anything.").titleStyle()
             Text("It all happens on this \(Platform.product).")
                 .font(Theme.Face.text)
                 .foregroundStyle(Theme.muted)
@@ -95,30 +97,34 @@ private struct HomeTitle: View {
 }
 
 private struct HomeShortcuts: View {
+    @Environment(AppState.self) private var app
     let active: Bool
     let pick: (Persona) -> Void
     let more: () -> Void
+    private var helpers: [Persona] { app.guidesOnly ? Persona.withoutModel : Persona.onHome }
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         #if os(macOS)
         HStack(spacing: Theme.Space.page) {
-            ForEach(Persona.onHome, id: \.self) { persona in
+            ForEach(helpers, id: \.self) { persona in
                 chip(persona.title, persona.symbol) { pick(persona) }
             }
-            chip("More", "circle.grid.2x2", action: more)
+            if !app.guidesOnly { chip("More", "circle.grid.2x2", action: more) }
         }
         .frame(maxWidth: .infinity)
         .rises(active, after: 0.06)
         #else
         let columns = Array(repeating: GridItem(.flexible(), spacing: Theme.Space.page), count: typeSize.isAccessibilitySize ? 1 : 2)
         LazyVGrid(columns: columns, spacing: 0) {
-            ForEach(Array(Persona.onHome.enumerated()), id: \.element) { index, persona in
+            ForEach(Array(helpers.enumerated()), id: \.element) { index, persona in
                 tile(persona.title, persona.symbol) { pick(persona) }
                     .rises(active, after: 0.05 + 0.04 * Double(index / 2))
             }
-            tile("More", "circle.grid.2x2", action: more)
-                .rises(active, after: 0.13)
+            if !app.guidesOnly {
+                tile("More", "circle.grid.2x2", action: more)
+                    .rises(active, after: 0.13)
+            }
         }
         #endif
     }
@@ -182,6 +188,7 @@ private extension View {
 
 /// A helper before the first question: what it is for and three ways to start.
 struct HelperStart: View {
+    @Environment(AppState.self) private var app
     let persona: Persona
     let send: (String) -> Void
 
@@ -197,7 +204,7 @@ struct HelperStart: View {
                 EmergencyCard(reason: reason).padding(.top, Theme.Space.page)
             }
             VStack(spacing: 0) {
-                ForEach(persona.starters, id: \.self) { line in
+                ForEach(app.starters(for: persona), id: \.self) { line in
                     PromptRow(text: line) { send(line) }
                 }
                 Hairline()

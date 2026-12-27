@@ -18,8 +18,10 @@ nonisolated struct DeviceReport: Sendable, Equatable {
     /// The GPU as Metal names it, like "Apple A19 Pro GPU", and its family.
     let gpuName: String
     let gpuFamily: String
-    /// Whether the GPU is Apple's own. MLX runs only on Apple silicon, so an
-    /// Intel Mac with an AMD or Intel GPU has Metal but cannot run a model.
+    /// Whether the graphics chip can run MLX, the engine under every model
+    /// here. MLX adds up and multiplies across SIMD groups, which Apple's chips
+    /// do from the A14 and M1 on (Metal family Apple 7). An iPhone 11 has Metal,
+    /// takes the download, then fails on the first word. An Intel Mac has none.
     var hasAppleGPU: Bool = true
     /// The hardware model as the system reports it, like "iPhone17,1",
     /// "iPad16,3" or "Mac16,7". Shown so a tester can see which device was read.
@@ -83,7 +85,7 @@ nonisolated enum DeviceCapability {
             return .no("This device has no Metal GPU, which the model runs on.")
         }
         if !report.hasAppleGPU {
-            return .no("This Mac has an Intel processor. Lantern's models need Apple silicon: an M1 or newer.")
+            return .no(DeviceCapability.chipReason)
         }
         if report.isSimulator {
             return .no("MLX does not run in the iOS Simulator. Use a real iPhone.")
@@ -111,6 +113,22 @@ nonisolated enum DeviceCapability {
         return .caution(String(
             format: "Runs, but tight: about %.1f GB needed of %.1f GB this app may use. Expect memory warnings in long chats.",
             needGB, haveGB))
+    }
+
+    static func runsModels(_ device: MTLDevice?) -> Bool {
+        #if DEBUG
+        if LaunchArguments.has("old-chip") { return false }
+        #endif
+        return device?.supportsFamily(.apple7) ?? false
+    }
+
+    /// Why no model runs here, in words that say what would.
+    static var chipReason: String {
+        switch Platform.product {
+        case "Mac": "This Mac has an Intel processor. AI models need Apple silicon: an M1 or newer."
+        case "iPad": "This iPad's chip cannot run AI models. They need an A14 or M1 chip, or newer."
+        default: "This iPhone's chip cannot run AI models. They need an iPhone 12 or newer."
+        }
     }
 
     /// Read this device. Safe to call often; nothing here is expensive.
@@ -145,7 +163,7 @@ nonisolated enum DeviceCapability {
             thermalState: ProcessInfo.processInfo.thermalState,
             gpuName: device?.name ?? "none",
             gpuFamily: gpuFamily(of: device),
-            hasAppleGPU: device?.supportsFamily(.apple6) ?? false,
+            hasAppleGPU: runsModels(device),
             hardwareModel: hardwareModel()
         )
     }

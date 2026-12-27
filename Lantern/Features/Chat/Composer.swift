@@ -35,7 +35,7 @@ struct Composer: View {
                     .transition(.opacity)
             }
             HStack(alignment: .bottom, spacing: 0) {
-                pictureMenu
+                if !app.guidesOnly { pictureMenu } else { Color.clear.frame(width: Theme.Space.l, height: 1) }
                 TextField(placeholder, text: $draft, axis: .vertical)
                     .lineLimit(1 ... 6)
                     .textFieldStyle(.plain)

@@ -178,7 +178,7 @@ private struct FollowUpRows: View {
     let persona: Persona
 
     var body: some View {
-        let lines = message.phrases.map(Phrasebook.followUps) ?? FollowUps.after(message.text, persona: persona)
+        let lines = message.phrases.map(Phrasebook.followUps) ?? (app.guidesOnly ? [] : FollowUps.after(message.text, persona: persona))
         if !lines.isEmpty {
             VStack(spacing: 0) {
                 ForEach(lines, id: \.self) { line in

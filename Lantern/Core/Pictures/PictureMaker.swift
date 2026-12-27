@@ -50,6 +50,7 @@ nonisolated enum PictureModel {
 
     static func verdict(report: DeviceReport) -> Verdict {
         guard report.hasMetal else { return .no("This device has no Metal GPU.") }
+        if !report.hasAppleGPU { return .no(DeviceCapability.chipReason) }
         if report.isSimulator { return .no("MLX does not run in the iOS Simulator. Use a real iPhone.") }
         if report.tier < .standard { return .no("Drawing pictures needs a \(Platform.product) with 6 GB of memory or more.") }
         let need = estimatedPeakBytes(tier: report.tier)

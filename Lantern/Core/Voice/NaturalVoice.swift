@@ -58,6 +58,7 @@ nonisolated enum NaturalVoice {
 
     static func verdict(report: DeviceReport) -> Verdict {
         if report.isSimulator { return .no("These do not run in the iOS Simulator. Use a real iPhone.") }
+        if !report.hasAppleGPU { return .no("This \(Platform.product)'s chip cannot run these. Apple's voices below work.") }
         guard report.hasMetal, report.tier >= .standard else { return .no("These need a \(Platform.product) with 6 GB of memory or more.") }
         if report.freeDisk < DeviceCapability.requiredDiskBytes(for: bundle.totalBytes) { return .no("There is not enough free space for these right now.") }
         return .go

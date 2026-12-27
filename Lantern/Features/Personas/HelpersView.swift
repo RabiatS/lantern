@@ -3,6 +3,7 @@ import SwiftUI
 /// "What do you need?" Every helper, the ones for bad moments first.
 struct HelpersView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppState.self) private var app
     let pick: (Persona) -> Void
 
     private static let order: [Persona] = [
@@ -16,7 +17,7 @@ struct HelpersView: View {
                     Text("What do you need?").titleStyle()
                         .accessibilityAddTraits(.isHeader)
                         .padding(.bottom, Theme.Space.l)
-                    ForEach(Self.order, id: \.self) { persona in
+                    ForEach(app.guidesOnly ? Persona.withoutModel : Self.order, id: \.self) { persona in
                         Button {
                             pick(persona)
                             dismiss()

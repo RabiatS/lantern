@@ -52,7 +52,7 @@ Choose from several open models, add your own from Hugging Face, run a speed tes
 GOOD TO KNOW
 Models can be wrong, and small ones are wrong more often. Check anything that matters, including translations. The guides are general information, not medical advice, and do not replace a doctor or training. In an emergency, call for help first.
 
-Needs iOS 26 or iPadOS 26 and a one-time model download. Larger models need 6 GB or 8 GB of memory.
+Needs iOS 26 or iPadOS 26. The AI models need an iPhone 12 or newer, or an iPad with an A14 or M1 chip or newer, and a one-time download. Larger models need 6 GB or 8 GB of memory. On older devices the guides and phrases work without a model.
 
 Built with Llama. Drawing is powered by Stability AI.
 

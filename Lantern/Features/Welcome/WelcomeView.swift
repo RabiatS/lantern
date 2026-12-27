@@ -3,16 +3,18 @@ import SwiftUI
 /// First run, or any time no model is here: one promise, one choice, one
 /// download. The lantern fills with light as the model arrives.
 struct WelcomeView: View {
-    @State private var path: [WelcomeStep]
+    /// Holds the steps and the pages beside them. A plain list of steps dropped
+    /// the tap on "How it works".
+    @State private var path: NavigationPath
 
-    init(path: [WelcomeStep] = []) { _path = State(initialValue: path) }
+    init(path: [WelcomeStep] = []) { _path = State(initialValue: NavigationPath(path)) }
 
     var body: some View {
         NavigationStack(path: $path) {
-            Hello { path.append(.pick) }
+            Hello { path.append(WelcomeStep.pick) }
                 .navigationDestination(for: WelcomeStep.self) { step in
                     switch step {
-                    case .pick: PickModel { path.append(.download($0)) }
+                    case .pick: PickModel { path.append(WelcomeStep.download($0)) }
                     case .download(let entry): Filling(entry: entry)
                     }
                 }
@@ -28,6 +30,7 @@ enum WelcomeStep: Hashable {
 }
 
 private struct Hello: View {
+    @Environment(AppState.self) private var app
     let start: () -> Void
     @State private var lit = false
 
@@ -36,7 +39,9 @@ private struct Hello: View {
             LanternStage(light: lit ? .resting : .unlit)
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 Text("Light without signal.").titleStyle().accessibilityAddTraits(.isHeader)
-                Text("An AI that lives on this \(Platform.product). It works with no internet, and what you ask stays here.")
+                Text(app.guidesOnly
+                    ? "First aid, roadside and outdoor guides that live on this \(Platform.product). They work with no internet, and what you ask stays here."
+                    : "An AI that lives on this \(Platform.product). It works with no internet, and what you ask stays here.")
                     .font(Theme.Face.text)
                     .lineSpacing(3)
                     .foregroundStyle(Theme.muted)
@@ -44,7 +49,7 @@ private struct Hello: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(spacing: Theme.Space.s) {
-                Button("Get started", action: start).buttonStyle(WideButtonStyle())
+                Button("Get started") { app.guidesOnly ? app.finishWelcome() : start() }.buttonStyle(WideButtonStyle())
                 NavigationLink("How it works", value: Place.how)
                     .buttonStyle(.plain)
                     .font(Theme.Face.text.weight(.medium))
@@ -165,7 +170,7 @@ private struct PickModel: View {
 
     private var summary: String {
         let memory = "This \(Platform.product) has \(app.device.memoryAsSold) GB of memory"
-        if !app.device.hasAppleGPU { return "\(memory). Lantern's models need Apple silicon, an M1 or newer." }
+        if !app.device.hasAppleGPU { return DeviceCapability.chipReason }
         return switch app.device.tier {
         case .unsupported: "\(memory), which is not enough for the models here."
         case .compact: "\(memory), enough for the small ones. You can add more later."

@@ -49,6 +49,7 @@ struct TransparencyView: View {
         let total = app.device.physicalMemory.byteText
         let available = app.device.availableMemory.byteText
         let tierLine: String
+        if app.guidesOnly { return "\(DeviceCapability.chipReason) The graphics part of older chips lacks steps the models are built on, and without it one short reply takes over a minute. The guides and phrases need no model, so they work here." }
         switch app.device.tier {
         case .unsupported: tierLine = "That is not enough for any model in the catalog to run with room to spare."
         case .compact: tierLine = "That is enough for the smallest models here, the ones about a billion numbers in size."

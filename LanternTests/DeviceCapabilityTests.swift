@@ -26,6 +26,24 @@ struct DeviceCapabilityTests {
             gpuName: "test", gpuFamily: "test")
     }
 
+    /// An iPhone 11 took the download, then closed on "hi".
+    @Test func aChipWithoutTheRightGraphicsIsNeverOfferedAModel() {
+        var phone = report(physical: 3.7, available: 2.2)
+        phone.hasAppleGPU = false
+        for entry in ModelCatalog.all {
+            #expect(!DeviceCapability.verdict(for: entry, report: phone).allowsDownload, "\(entry.id)")
+        }
+        #expect(!PictureModel.verdict(report: phone).allowsDownload)
+        #expect(!NaturalVoice.verdict(report: phone).allowsDownload)
+    }
+
+    @Test func anErrorInsideTheEngineIsAFailedReply() throws {
+        let problem = EngineProblem()
+        try problem.check()
+        problem.note("test")
+        #expect(throws: EngineError.self) { try problem.check() }
+    }
+
     @Test func fourGigabytePhoneRunsOneBOnly() {
         let phone = report(physical: 3.7, available: 2.2)
         #expect(DeviceCapability.verdict(for: ModelCatalog.llama3_2_1B, report: phone) == .go)

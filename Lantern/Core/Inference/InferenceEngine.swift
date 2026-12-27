@@ -4,6 +4,9 @@ import MLX
 import MLXLLM
 import MLXLMCommon
 import MLXVLM
+import Metal
+import os
+import Synchronization
 
 /// What the engine reports back while a reply is being written.
 nonisolated enum GenerationEvent: Sendable {
@@ -58,12 +61,30 @@ nonisolated struct ContextUsage: Sendable, Equatable {
 nonisolated enum EngineError: LocalizedError {
     case noModelLoaded
     case nothingToCompact
+    case unsupportedChip
+    case stopped
 
     var errorDescription: String? {
         switch self {
         case .noModelLoaded: "No model is loaded."
         case .nothingToCompact: "The conversation is too short to compact."
+        case .unsupportedChip: DeviceCapability.chipReason
+        case .stopped: "The model stopped with an error. Try again, or try a smaller model."
         }
+    }
+}
+
+/// The first thing that went wrong inside MLX during one reply.
+nonisolated final class EngineProblem: Sendable {
+    private let found = Mutex(false)
+
+    func note(_ message: String) {
+        found.withLock { $0 = true }
+        Logger(subsystem: "com.rabiats.lanternapp", category: "engine").error("MLX: \(message, privacy: .public)")
+    }
+
+    func check() throws {
+        if found.withLock({ $0 }) { throw EngineError.stopped }
     }
 }
 
@@ -116,6 +137,7 @@ actor InferenceEngine {
     /// Read weights from disk into unified memory. Two to five seconds for a 3B model.
     func load(_ entry: ModelEntry, from directory: URL, tier: DeviceTier) async throws {
         if loaded == entry, container != nil { return }
+        guard DeviceCapability.runsModels(MTLCreateSystemDefaultDevice()) else { throw EngineError.unsupportedChip }
         unload()
         state = .loading(entry.id)
         await ScreenGate.shared.begin()
@@ -295,7 +317,21 @@ actor InferenceEngine {
                     await ScreenGate.shared.begin()
                     defer { ScreenGate.shared.end() }
                     try Task.checkCancellation()
-                    for try await event in session.streamDetails(to: prompt, images: images) {
+                    // An error inside MLX closes the app unless something is
+                    // listening. It becomes a failed reply instead. The stream's
+                    // own tasks inherit whoever is listening when it is made.
+                    let problem = EngineProblem()
+                    let events = withErrorHandler({ problem.note($0) }) {
+                        #if DEBUG
+                        // On a Mac this fails inside MLX, the way an iPhone 11 did.
+                        if LaunchArguments.has("break-engine") {
+                            return Device.withDefaultDevice(.cpu) { session.streamDetails(to: prompt, images: images) }
+                        }
+                        #endif
+                        return session.streamDetails(to: prompt, images: images)
+                    }
+                    for try await event in events {
+                        try problem.check()
                         switch event {
                         case .chunk(let text):
                             if firstToken == nil { firstToken = ContinuousClock.now - started }
@@ -314,6 +350,7 @@ actor InferenceEngine {
                             break
                         }
                     }
+                    try problem.check()
                     if recordInHistory, self.conversation == conversation {
                         self.history.append(.user(prompt, images: images))
                         self.history.append(.assistant(reply))

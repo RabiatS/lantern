@@ -77,7 +77,7 @@ final class Speaker {
     private func canUseNatural(for lines: [String]) -> Bool {
         guard !isModelBusy(), !lines.contains(where: { !(SpokenReply.language(of: $0) ?? "en").hasPrefix("en") }) else { return false }
         let device = DeviceCapability.current()
-        guard !device.isSimulator, device.hasMetal else { return false }
+        guard !device.isSimulator, device.hasMetal, device.hasAppleGPU else { return false }
         return device.availableMemory <= 0 || device.availableMemory > NaturalVoice.workingBytes
     }
 
