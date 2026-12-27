@@ -39,6 +39,8 @@ nonisolated struct MemorySnapshot: Sendable, Equatable {
     let mlxPeak: Int64
     let available: Int64
     let thermalState: ProcessInfo.ThermalState
+
+    var isHot: Bool { thermalState == .serious || thermalState == .critical }
 }
 
 /// How full the conversation's context window is.
@@ -113,6 +115,8 @@ actor InferenceEngine {
         if loaded == entry, container != nil { return }
         unload()
         state = .loading(entry.id)
+        await ScreenGate.shared.begin()
+        defer { ScreenGate.shared.end() }
         self.tier = tier
         Memory.cacheLimit = InferenceLimits.mlxCacheLimitBytes
         do {
@@ -280,6 +284,8 @@ actor InferenceEngine {
                 // Replies are read as they arrive; nothing else is.
                 if recordInHistory { self.pacer.start() } else { self.pacer.stop() }
                 do {
+                    await ScreenGate.shared.begin()
+                    defer { ScreenGate.shared.end() }
                     try Task.checkCancellation()
                     for try await event in session.streamDetails(to: prompt, images: images) {
                         switch event {

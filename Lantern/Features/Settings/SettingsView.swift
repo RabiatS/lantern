@@ -17,6 +17,9 @@ struct SettingsView: View {
                 NavigationLink("How Lantern works", value: Place.how)
             }
             WhoAnswersSection()
+            Section {
+                NavigationLink("Reading voice", value: Place.voice)
+            }
             Section("Models") {
                 #if os(macOS)
                 NavigationLink("Models on this Mac", value: Place.device)

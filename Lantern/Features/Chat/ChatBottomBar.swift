@@ -13,7 +13,7 @@ struct ChatBottomBar: View {
         VStack(spacing: Theme.Space.m) {
             MomentNote(showModels: showModels)
             if app.isGenerating {
-                WritingLine(speed: app.live?.tokensPerSecond ?? 0)
+                WritingLine(speed: app.live?.tokensPerSecond ?? 0, isHot: app.live?.memory.isHot ?? false)
                     .transition(.opacity)
             }
             Composer(draft: $draft, composing: composing, showModels: showModels)
@@ -22,28 +22,20 @@ struct ChatBottomBar: View {
         .padding(.bottom, Theme.Space.s)
         .readableColumn(Theme.columnWidth + 60)
         .frame(maxWidth: .infinity)
-        .background {
-            // Words scroll out of sight behind the composer instead of
-            // reappearing below it. The writing glow takes its place.
-            LinearGradient(stops: [.init(color: Theme.background.opacity(0), location: 0),
-                                   .init(color: Theme.background, location: 0.6)],
-                           startPoint: .top, endPoint: .bottom)
-                .opacity(app.isGenerating || app.isHome ? 0 : 1)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-        }
         .animation(Theme.Motion.settle, value: app.isGenerating)
     }
 }
 
 private struct WritingLine: View {
     let speed: Double
+    let isHot: Bool
 
     var body: some View {
         HStack {
-            Text(speed > 0 ? "Writing on this \(Platform.product)" : "Reading your question")
+            Text(speed <= 0 ? "Reading your question" : isHot ? "Writing slower while this \(Platform.product) cools" : "Writing on this \(Platform.product)")
             Spacer()
-            if speed > 0 {
+            // One thing at a time: warm is worth more than a number.
+            if speed > 0, !isHot {
                 Text("\(Int(speed.rounded())) tokens a second")
                     .monospacedDigit()
                     .contentTransition(.numericText())
@@ -80,7 +72,7 @@ private struct MomentNote: View {
                 NoteCard(symbol: "text.append", title: "This chat is almost full", detail: "Shorten it and Lantern keeps the gist.", action: "Shorten") { app.compact() }
             } else if app.unloadedByPressure {
                 NoteCard(symbol: "memorychip", title: "Lantern made room", detail: "Your next message takes a moment longer.")
-            } else if let live = app.live, live.memory.thermalState == .serious || live.memory.thermalState == .critical {
+            } else if !app.isGenerating, let live = app.live, live.memory.isHot {
                 NoteCard(symbol: "thermometer.medium", title: "This \(Platform.product) is hot", detail: "Replies slow down until it cools.")
             } else if !app.readyForOffline, app.downloadPart(of: app.selectedEntry) == nil {
                 NoteCard(symbol: "arrow.down.circle", title: "No model is ready", detail: "Get one while you have Wi-Fi.", action: "Get", run: showModels)

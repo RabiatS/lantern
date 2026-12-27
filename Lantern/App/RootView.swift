@@ -27,6 +27,7 @@ struct RootView: View {
             case "how": ChatView(path: [.device, .settings, .how])
             case "about": ChatView(path: [.device, .settings, .about])
             case "addmodel": ChatView(path: [.device, .settings, .addModel])
+            case "voice": ChatView(path: [.device, .settings, .voice])
             case "speedtest": ChatView(path: [.device, .settings, .speedTest])
             case "model": ChatView(path: [.device, .model(ModelCatalog.llama3_1_8B)])
             #else
@@ -35,7 +36,8 @@ struct RootView: View {
             #endif
             default:
                 if app.showWelcome {
-                    WelcomeView().transition(.opacity)
+                    // The welcome screens light it themselves.
+                    WelcomeView().transition(.opacity).onAppear { FirstLight.isSpent = true }
                 } else {
                     #if os(macOS)
                     MacChatView().transition(.opacity)

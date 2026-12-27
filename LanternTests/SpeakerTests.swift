@@ -61,3 +61,28 @@ struct SpeakerTests {
         #expect(speaker.reading == nil)
     }
 }
+
+struct VoiceOptionTests {
+    private let basic = VoiceOption(id: "sam", name: "Samantha", language: "en-US", quality: .basic)
+    private let ava = VoiceOption(id: "ava", name: "Ava", language: "en-US", quality: .premium)
+    private let zoe = VoiceOption(id: "zoe", name: "Zoe", language: "en-US", quality: .enhanced)
+    private let serena = VoiceOption(id: "serena", name: "Serena", language: "en-GB", quality: .premium)
+    private let monica = VoiceOption(id: "monica", name: "Monica", language: "es-ES", quality: .enhanced)
+
+    private func pick(_ all: [VoiceOption], _ language: String = "en-US", chosen: String? = nil) -> String? {
+        VoiceOption.pick(from: all, for: language, chosen: chosen)?.id
+    }
+
+    @Test func aDownloadedVoiceIsUsedByItself() {
+        #expect(pick([basic]) == nil, "the system picks among basic ones")
+        #expect(pick([basic, zoe, ava]) == "ava")
+        #expect(pick([basic, serena]) == nil, "no change of accent unless asked")
+    }
+
+    @Test func theChosenVoiceWinsInItsOwnLanguageOnly() {
+        let all = [basic, ava, serena, monica]
+        #expect(pick(all, chosen: "serena") == "serena")
+        #expect(pick(all, "es", chosen: "serena") == "monica")
+        #expect(pick([basic, ava], chosen: "serena") == "ava", "removed from the device")
+    }
+}

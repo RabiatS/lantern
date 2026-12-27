@@ -2,6 +2,7 @@
 import Foundation
 import AVFoundation
 import ImageIO
+import MLX
 import Speech
 #if os(macOS)
 import AppKit
@@ -109,6 +110,68 @@ enum EngineProbe {
             }
             return
         }
+        if LaunchArguments.has("voices") {
+            // Download the natural voices, read with them in silence, delete them.
+            Task { @MainActor in
+                func log(_ text: String) { FileHandle.standardError.write((text + "\n").data(using: .utf8)!) }
+                let speaker = app.speaker, id = UUID()
+                speaker.volume = 0
+                let kept = speaker.chosenVoice
+                speaker.chosenVoice = nil
+                app.getNaturalVoices()
+                while app.voices.status.isBusy { log("probe: \(app.voices.status)"); try? await Task.sleep(for: .seconds(3)) }
+                log("probe: voices \(app.voices.status)")
+                @MainActor func time(_ lines: [String]) async {
+                    let began = ContinuousClock.now
+                    speaker.read(lines, as: id)
+                    while speaker.reading == id { try? await Task.sleep(for: .milliseconds(20)) }
+                    log("probe: read \(lines.count) lines naturally=\(speaker.lastWasNatural) in \((ContinuousClock.now - began) / .seconds(1)) s")
+                }
+                await time(["Step 1. Press hard, directly on the cut.", "Step 2. Do not lift it to look."])
+                await time(["¿Dónde está la farmacia más cercana, por favor?"])
+                speaker.read(["Step 1. Press hard, directly on the cut.", "Step 2. Do not lift it to look."], as: id)
+                try? await Task.sleep(for: .milliseconds(900))
+                speaker.stop()
+                await speaker.settle()
+                log("probe: stopped, reading=\(speaker.reading != nil)")
+                await time(["After a stop, it still reads."])
+                if LaunchArguments.has("keep") {
+                    // On a phone: how fast, how hot, how much memory. Leaves the voices there.
+                    func state() -> String { let d = DeviceCapability.current(); return "heat=\(d.thermalState.rawValue) free=\(d.availableMemory >> 20) MB" }
+                    log("probe: before \(state())")
+                    let natural = NaturalSpeaker()
+                    let lines = SpokenReply.lines(of: ReplyBlocks.numbered(fromGuide: GuideLibrary().passages(in: .firstAid).map(\.text).joined(separator: "\n")))
+                    var heard = 0.0, worked = 0.0, slowest = 0.0
+                    for (index, breath) in lines.prefix(28).flatMap({ SpokenReply.breaths(of: $0) }).enumerated() {
+                        MLX.Memory.peakMemory = 0
+                        let began = ContinuousClock.now
+                        guard let sound = try? await natural.sound(for: breath, voice: NaturalVoice.options[0], folder: app.voices.directory) else { log("probe: failed \(breath)"); continue }
+                        let took = (ContinuousClock.now - began) / .seconds(1)
+                        if index == 0 { log("probe: first piece \(took) s, loading included") } else { slowest = max(slowest, took); worked += took; heard += Double(sound.count) / NaturalSpeaker.sampleRate }
+                        log("probe: piece \(index) \(String(format: "%.1f", Double(sound.count) / NaturalSpeaker.sampleRate)) s in \(String(format: "%.2f", took)) peak \(MLX.Memory.peakMemory >> 20) MB \(state())")
+                    }
+                    log("probe: \(heard) s of speech in \(worked) s, slowest \(slowest) s, peak \(MLX.Memory.peakMemory >> 20) MB, after \(state())")
+                    quit()
+                    return
+                }
+                await speaker.forgetNaturalVoice()
+                try? app.voices.remove()
+                await time(["Without them, Apple's voice reads."])
+                speaker.chosenVoice = kept
+                log("probe: voices \(app.voices.status)")
+                quit()
+            }
+            return
+        }
+        if let words = LaunchArguments.value(for: "say") {
+            // Speak with a natural voice into files: `--say=guides` or
+            // `--say=a|b`, `--from=<folder of weights>`, `--voice=<file name>`.
+            Task { @MainActor in
+                await say(words)
+                quit()
+            }
+            return
+        }
         if let backend = LaunchArguments.value(for: "bench") {
             Task { @MainActor in
                 await bench(app: app, backend: backend)
@@ -125,6 +188,40 @@ enum EngineProbe {
             exit(0)
             #endif
         }
+    }
+
+    @MainActor
+    private static func say(_ words: String) async {
+        func log(_ text: String) { FileHandle.standardError.write((text + "\n").data(using: .utf8)!) }
+        let folder = LaunchArguments.value(for: "from").map { URL(filePath: $0) } ?? BundleStore(NaturalVoice.bundle, root: .applicationSupportDirectory.appending(path: "Voices")).directory
+        let voice = NaturalVoice.option(chosen: LaunchArguments.value(for: "voice").map { NaturalVoice.prefix + $0 }) ?? NaturalVoice.options[0]
+        let library = GuideLibrary()
+        let texts = words == "guides"
+            ? Persona.allCases.compactMap(\.guide).flatMap { library.passages(in: $0) }.map { ReplyBlocks.numbered(fromGuide: $0.text) }
+            : words.split(separator: "|").map(String.init)
+        let natural = NaturalSpeaker()
+        var heard = 0.0, worked = 0.0, slowest = 0.0, failures = 0, count = 0
+        let part = LaunchArguments.value(for: "part").flatMap(Int.init)
+        for (index, text) in texts.enumerated() where part == nil || index % 4 == part {
+            for breath in SpokenReply.lines(of: text).flatMap({ SpokenReply.breaths(of: SpokenReply.spelled($0)) }) {
+                let began = ContinuousClock.now
+                do {
+                    let sound = try await natural.sound(for: breath, voice: voice, folder: folder)
+                    let took = (ContinuousClock.now - began) / .seconds(1)
+                    heard += Double(sound.count) / NaturalSpeaker.sampleRate; worked += took; slowest = max(slowest, took); count += 1
+                    if words == "guides" { if count % 20 == 0 || took > 2 { log("probe: \(count) took \(took) s for \(Double(sound.count) / NaturalSpeaker.sampleRate) s: \(breath.prefix(60))") } } else {
+                        let format = AVAudioFormat(standardFormatWithSampleRate: NaturalSpeaker.sampleRate, channels: 1)!
+                        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(sound.count))!
+                        buffer.frameLength = buffer.frameCapacity
+                        buffer.floatChannelData![0].update(from: sound, count: sound.count)
+                        let url = URL.temporaryDirectory.appending(path: "say-\(count).caf")
+                        try AVAudioFile(forWriting: url, settings: format.settings).write(from: buffer)
+                        log("probe: say \(count) \(breath.debugDescription) \(url.path)")
+                    }
+                } catch { failures += 1; log("probe: say failed \(breath.debugDescription) \(error)") }
+            }
+        }
+        log("probe: said \(count) pieces, \(failures) failed, \(Int(heard)) s of speech in \(worked) s, slowest piece \(slowest) s")
     }
 
     /// `--bench=lantern|apple`: the app's quick benchmark, five prompts from a

@@ -48,6 +48,7 @@ nonisolated final class Pacer: Sendable {
 
     /// Called once per token, on the writing thread.
     func waitForTurn() {
+        ScreenGate.shared.pause()
         let wait: Duration = schedule.withLock { state in
             guard state.isOn else { return .zero }
             // The device warms up during a long reply, so look again as it goes.

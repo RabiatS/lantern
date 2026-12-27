@@ -46,6 +46,7 @@ struct ChatTranscript: View {
             .scrollDismissesKeyboard(.interactively)
             #endif
             .softEdges()
+            .mask { PageMask() }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { old, new in
                 pageHeight = new
                 if old == 0 { proxy.scrollTo(turns.last?.id, anchor: .top) }
@@ -128,8 +129,27 @@ private struct TurnView: View {
                 .animation(Theme.Motion.settle, value: app.isBusy)
             }
         }
-        .padding(.vertical, Theme.Space.m)
+        .padding(.top, Theme.Space.m)
+        // The last words rest clear of the fade above the bar.
+        .padding(.bottom, isLast ? PageMask.fade + Theme.Space.s : Theme.Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Words fade out just above the bar at the bottom and never show behind it.
+/// A mask, so the writing glow stays whole underneath.
+private struct PageMask: View {
+    static let fade: CGFloat = 28
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                .frame(height: Self.fade)
+        }
+        // Past the page on the other sides, under the bar at the top.
+        .padding(.top, -400)
+        .padding(.horizontal, -100)
     }
 }
 
@@ -142,7 +162,9 @@ private struct ToTheEndButton: View {
                 .font(Theme.Face.text.weight(.semibold))
                 .foregroundStyle(Theme.ink)
                 .frame(width: 44, height: 44)
-                .controlGlass(Circle())
+                // Solid: words passing under glass here were hard to read.
+                .background(Theme.surface, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.ink.opacity(0.12), lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Go to the end")

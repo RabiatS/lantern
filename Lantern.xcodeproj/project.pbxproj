@@ -13,6 +13,7 @@
 		1A0000000000000000000052 /* MLXVLM in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000051 /* MLXVLM */; };
 		1A0000000000000000000062 /* StableDiffusion in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000061 /* StableDiffusion */; };
 		1A0000000000000000000072 /* Hub in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000071 /* Hub */; };
+		1A0000000000000000000082 /* Kokoro in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000081 /* Kokoro */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -67,6 +68,7 @@
 				1A0000000000000000000052 /* MLXVLM in Frameworks */,
 				1A0000000000000000000062 /* StableDiffusion in Frameworks */,
 				1A0000000000000000000072 /* Hub in Frameworks */,
+				1A0000000000000000000082 /* Kokoro in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -124,6 +126,7 @@
 				1A0000000000000000000051 /* MLXVLM */,
 				1A0000000000000000000061 /* StableDiffusion */,
 				1A0000000000000000000071 /* Hub */,
+				1A0000000000000000000081 /* Kokoro */,
 			);
 			productName = Lantern;
 			productReference = 1A0000000000000000000011 /* Lantern.app */;
@@ -184,6 +187,7 @@
 				1A0000000000000000000030 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */,
 				1A0000000000000000000040 /* XCRemoteSwiftPackageReference "swift-transformers" */,
 				1A0000000000000000000060 /* XCLocalSwiftPackageReference "Packages/StableDiffusionKit" */,
+				1A0000000000000000000080 /* XCLocalSwiftPackageReference "Packages/KokoroKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 1A0000000000000000000003 /* Products */;
@@ -446,6 +450,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/StableDiffusionKit;
 		};
+		1A0000000000000000000080 /* XCLocalSwiftPackageReference "Packages/KokoroKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/KokoroKit;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -497,6 +505,10 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 1A0000000000000000000040 /* XCRemoteSwiftPackageReference "swift-transformers" */;
 			productName = Hub;
+		};
+		1A0000000000000000000081 /* Kokoro */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Kokoro;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

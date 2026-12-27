@@ -29,6 +29,8 @@ struct LanternGlass: View {
     let light: LanternLight
     /// Stop the breathing when the lantern is off screen.
     var paused = false
+    /// Goes up by one to make the light catch: a swell to full, then rest.
+    var flares = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Where the glass sits inside the square picture, as fractions of its side.
@@ -62,12 +64,37 @@ struct LanternGlass: View {
                 }
                 .transition(.opacity)
             }
+            if flares > 0 { Flare(count: flares) }
         }
         .aspectRatio(1, contentMode: .fit)
         .animation(Theme.Motion.light, value: light)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(light.label)
         .accessibilityAddTraits(.isImage)
+    }
+}
+
+/// The moment a lantern is lit: the light swells to full and eases back. Runs
+/// once, then costs nothing.
+private struct Flare: View {
+    let count: Int
+    @State private var caught = 0
+
+    var body: some View {
+        Image(.lanternBright).resizable()
+            .keyframeAnimator(initialValue: 0.0, trigger: caught) { picture, light in
+                picture.opacity(light)
+            } keyframes: { _ in
+                KeyframeTrack {
+                    // The glass fills first; the glow follows it up.
+                    LinearKeyframe(0, duration: 0.3)
+                    CubicKeyframe(1, duration: 0.9)
+                    LinearKeyframe(1, duration: 0.25)
+                    CubicKeyframe(0, duration: 1.6)
+                }
+            }
+            .onAppear { caught = count }
+            .onChange(of: count) { caught = count }
     }
 }
 
@@ -129,11 +156,12 @@ private struct FillLevel: View, Animatable {
 struct LanternStage: View {
     let light: LanternLight
     var paused = false
+    var flares = 0
 
     var body: some View {
         GeometryReader { room in
             let side = min(room.size.height / 0.74, room.size.width * 1.5, 780)
-            LanternGlass(light: light, paused: paused)
+            LanternGlass(light: light, paused: paused, flares: flares)
                 .frame(width: side, height: side)
                 .position(x: room.size.width / 2, y: room.size.height / 2 + side * 0.0225)
         }

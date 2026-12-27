@@ -37,10 +37,17 @@ struct HomeView: View {
 private struct SinkingLantern: View {
     let light: LanternLight
     let active: Bool
+    @State private var isDark = !FirstLight.isSpent
+    @State private var flares = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var shown: LanternLight {
+        if !active { return .bright }
+        return isDark && !reduceMotion ? .unlit : light
+    }
+
     var body: some View {
-        LanternStage(light: active ? light : .bright, paused: !active)
+        LanternStage(light: shown, paused: !active, flares: flares)
             .scaleEffect(active || reduceMotion ? 1 : 0.55)
             .offset(y: active || reduceMotion ? 0 : 380)
             .animation(Theme.Motion.move, value: active)
@@ -49,7 +56,22 @@ private struct SinkingLantern: View {
             // seen travelling, and the glow has taken over by the time it goes.
             .animation(active ? .easeOut(duration: 0.4) : .easeIn(duration: 0.28).delay(0.12), value: active)
             .frame(maxHeight: .infinity)
+            .task {
+                guard isDark else { return }
+                FirstLight.isSpent = true
+                // Let the app finish opening, so the lighting is seen.
+                try? await Task.sleep(for: .seconds(0.45))
+                isDark = false
+                if light == .resting, active, !reduceMotion { flares += 1 }
+            }
     }
+}
+
+/// The lantern is lit once, when the app is opened. Coming back to the home
+/// screen finds it already burning.
+@MainActor
+enum FirstLight {
+    static var isSpent = false
 }
 
 private struct HomeTitle: View {

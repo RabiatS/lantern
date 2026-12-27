@@ -25,6 +25,7 @@ final class AppState {
     let hangs = HangMonitor()
     let impact = Impact()
     let profile = Profile()
+    let voices = BundleStore(NaturalVoice.bundle, root: .applicationSupportDirectory.appending(path: "Voices", directoryHint: .isDirectory))
     let speaker = Speaker()
     /// The "did you know" line for the current empty chat. Re-rolled per new chat.
     private(set) var fact = Facts.random()
@@ -32,7 +33,7 @@ final class AppState {
     let images = ImageStore()
     /// The picture waiting in the composer, if any.
     var pendingImage: CGImage?
-    let pictures = PictureStore()
+    let pictures = BundleStore(PictureModel.bundle, root: .applicationSupportDirectory.appending(path: "PictureModel", directoryHint: .isDirectory))
     let maker = PictureMaker()
     /// "Step 2 of 4" while a picture is being drawn.
     private(set) var pictureProgress: String?
@@ -100,7 +101,8 @@ final class AppState {
             }
             do {
                 // The chat model steps aside so the picture model has the memory.
-                await engine.unload()
+                await speaker.forgetNaturalVoice()
+        await engine.unload()
                 await syncEngineState()
                 for try await event in await maker.make(prompt: prompt, root: root, tier: tier) {
                     switch event {
@@ -127,6 +129,13 @@ final class AppState {
     func getPictureModel() {
         pictures.wifiOnly = store.wifiOnly
         pictures.install()
+    }
+
+    func getNaturalVoices() {
+        voices.wifiOnly = store.wifiOnly
+        // Whoever asks for these wants to hear them.
+        speaker.chosenVoice = nil
+        voices.install()
     }
 
     func stopDrawing() {
@@ -185,6 +194,9 @@ final class AppState {
         let entry = Self.rememberedEntry() ?? ModelCatalog.defaultEntry
         self.selectedEntry = entry
         self.current = Conversation(modelId: entry.id)
+        ScreenGate.shared.watch()
+        speaker.naturalFolder = { [voices] in voices.isInstalled ? voices.directory : nil }
+        speaker.isModelBusy = { [weak self] in self?.isBusy ?? false }
         conversations.purgeExpired()
         self.history = conversations.loadAll()
         self.lastStats = self.history.first?.messages.last { $0.stats != nil }?.stats
@@ -258,6 +270,13 @@ final class AppState {
             isGenerating = true
             streamingMessageId = reply.id
             streamingText = "1. Press hard, directly on the cut. Use a clean cloth.\n2. Do not lift it to look. Add more cloth"
+        case "long":
+            // A reply taller than the page, still being written.
+            let reply = ChatMessage(role: .assistant, text: "")
+            current.messages = [ChatMessage(role: .user, text: "Write a long story about a lighthouse keeper."), reply]
+            isGenerating = true
+            streamingMessageId = reply.id
+            streamingText = Array(repeating: "Edmund's wife, Sarah, would watch over the cottage while he was at the lighthouse. She was a kind woman, with a gentle heart, and she would often sit by the fire, reading a book or knitting.", count: 9).joined(separator: "\n\n")
         case "photo":
             current = Self.previewHistory[0]
             persona = .roadside
@@ -268,7 +287,7 @@ final class AppState {
         context = ContextUsage(tokens: 1_204, limit: 8_192)
         live = LiveStats(tokens: 44, elapsed: 0.53, tokensPerSecond: 83.0,
                          memory: MemorySnapshot(mlxActive: 760_000_000, mlxCache: 0, mlxPeak: 790_000_000,
-                                                available: 6_100_000_000, thermalState: .nominal))
+                                                available: 6_100_000_000, thermalState: LaunchArguments.has("hot") ? .serious : .nominal))
     }
 
     /// Ask, write and finish without a model, for the layout tests. The steps
@@ -376,7 +395,8 @@ final class AppState {
         selectedEntry = entry
         UserDefaults.standard.set(entry.id, forKey: Self.selectedKey)
         Task {
-            await engine.unload()
+            await speaker.forgetNaturalVoice()
+        await engine.unload()
             await syncEngineState()
         }
     }
@@ -686,6 +706,8 @@ final class AppState {
                 let earlier = guide == nil ? settledHistory.filter { $0.role == .assistant }.suffix(6).map(\.text) : []
                 // Greeted once is enough. A small model says hello every time.
                 let name = asked.isEmpty ? "" : profile.name
+                // A voice cut off mid-breath still has the graphics chip.
+                await speaker.settle()
                 attempts: for attempt in 0 ... 1 {
                     buffer = ""
                     var tokens = 0
@@ -873,6 +895,7 @@ final class AppState {
     }
 
     private func unloadForPressure() async {
+        await speaker.forgetNaturalVoice()
         await engine.unload()
         unloadedByPressure = true
         await syncEngineState()
