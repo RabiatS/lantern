@@ -32,7 +32,7 @@ nonisolated struct RetrievedPassage: Hashable, Sendable {
 }
 
 /// Retrieval over the bundled guides, so the safety personas answer from
-/// reviewed text instead of a 1B model's memory.
+/// written pages instead of a 1B model's memory.
 ///
 /// Two signals are combined. BM25 over stemmed words does the heavy lifting: a
 /// question about a "deep cut that will not stop bleeding" shares words with

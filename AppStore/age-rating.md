@@ -3,7 +3,7 @@
 Recommended answers, and why. A language model running without a server has
 no content filter beyond what its authors trained in, so the honest answer is
 that it can produce unrestricted text. Most local model apps on the store are
-rated 17+ for this reason, and a lower rating invites a rejection.
+given the oldest rating for this reason, and a lower rating invites a rejection.
 
 | Question | Answer |
 | --- | --- |
@@ -22,7 +22,8 @@ rated 17+ for this reason, and a lower rating invites a rejection.
 | Gambling and contests | No |
 | Made for Kids | No |
 
-If App Store Connect offers a question about AI-generated or unrestricted
-content, answer yes, which yields 17+. Otherwise the answers above yield 12+;
-in that case set the rating to 17+ manually with the "Unrestricted" override
-if the form provides one, and note it in the review notes.
+Apple's ratings are now 4+, 9+, 13+, 16+ and 18+; phones on older systems still
+show 12+ and 17+. App Store Connect works the rating out from the answers. If
+it asks about AI-generated or unrestricted content, answer yes. If the result
+is lower than 18+, choose the higher rating by hand and say why in the review
+notes.

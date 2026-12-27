@@ -11,6 +11,8 @@ struct MarkdownLiteTests {
 
     @Test func dashAndStarBulletsBecomeDots() {
         #expect(MarkdownLite.normalize("- one\n* two\n  - nested") == "• one\n• two\n  • nested")
+        #expect(MarkdownLite.normalize("* Clothing:\n\t+ 3 tops") == "• Clothing:\n\t• 3 tops", "Llama writes its inner lists with a plus")
+        #expect(MarkdownLite.normalize("+44 is the code") == "+44 is the code")
         #expect(MarkdownLite.normalize("**bold** start") == "**bold** start")
         #expect(MarkdownLite.normalize("1. first\n2. second") == "1. first\n2. second")
     }

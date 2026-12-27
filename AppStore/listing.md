@@ -1,7 +1,8 @@
 # App Store listing
 
-Pick one name and subtitle pair from `names.md`. The text below uses the first
-pair; swap the name if another is chosen. Character limits are Apple's.
+Ready to paste. Character limits are Apple's. iPhone and iPad share one page;
+the Mac version of the same app has its own description and screenshots.
+`python3 AppStore/check-listing.py` checks every limit.
 
 ## Name (30)
 
@@ -13,50 +14,93 @@ Private chat, no signal needed
 
 ## Promotional text (170)
 
-An AI that lives on your phone. Download a model once, then ask anything with no signal, no account and nothing sent anywhere. See exactly what it costs to run.
+Ask anything with no signal. Lantern runs an AI model on your own device: no account, no server, and chats that delete themselves after seven days.
 
-## Description (4000)
+## Keywords (100)
 
-Lantern runs a language model entirely on your iPhone. There is no server, no account and no API key. After a one-time download, it works in airplane mode, on a plane, on a trail, in a tunnel, anywhere. Nothing you type or photograph ever leaves the phone.
+assistant,llm,local,no internet,first aid,roadside,travel,homework,tutor,voice,photo,writing,flight
 
-WHAT IT DOES
-• Answers questions, explains, rewrites, summarises and drafts, offline.
-• Looks at photos: point it at a menu abroad, a warning label, a trail sign, a breadboard.
-• Draws pictures from a description, on the phone, in a few seconds.
-• Keeps chats for seven days, then deletes them. Delete any chat sooner with a swipe.
+## Description for iPhone and iPad (4000)
 
-HELPERS FOR WHEN THERE IS NO SIGNAL
-Roadside helper, first aid guide, outdoors and survival, travel phrasebook, a calm companion for waiting it out, a day-out helper for lists and errands, a homework tutor, an electronics tutor, and a curious mind for the question you would have searched. The safety helpers answer from reviewed guides built into the app, name the passage they used, keep the emergency number on screen, and can show one step at a time.
+Lantern runs a language model entirely on your iPhone or iPad. There is no server and no account. Download a model once, then ask anything on a plane, on a trail or in a tunnel. Your chats, photos and voice are never sent to us or to anyone else.
 
-A GREEN LIGHT BEFORE YOU DOWNLOAD
-Lantern reads your phone's memory, free space and chip and tells you which models will run comfortably, which will be tight, and which will not run at all, before a byte is downloaded. Choose from small, fast models that run on any supported iPhone up to larger ones for Pro phones.
+ASK ANYTHING, WITH NO SIGNAL
+• Get explanations, lists, rewrites, summaries and first drafts.
+• Speak instead of typing, and have answers read aloud.
+• Ask about a photo: a menu, a sign, a warning light.
+• Draw a picture from a description, on devices with 6 GB of memory or more.
+• Share an answer as a card or as text, only when you choose to.
 
-SEE WHAT IT COSTS
-While a reply is written you can watch the rate, the memory in use and the phone's thermal state. Settings shows what staying on the phone has saved compared with a data centre. A plain-language page explains how it all works, using your phone's own numbers.
+HELPERS FOR WHEREVER YOU ARE
+Roadside, First aid and Outdoors open the matching page from guides built into the app, word for word, before the model writes anything. Take it one step at a time, with a button to call the emergency number for your region. There are helpers for homework, travel, days out, electronics and plain curiosity too.
 
-APPLE INTELLIGENCE, IF YOU HAVE IT
-On phones with Apple Intelligence you can answer with Apple's built-in model too, compare the two side by side, and let Apple's model help keep long chats going.
+KNOW BEFORE YOU DOWNLOAD
+Lantern reads your device's memory, space and chip, then tells you which models fit easily, which are a tight fit and which will not run. The smallest writing model is under 700 MB.
 
-PRIVACY BY CONSTRUCTION
-Lantern has no account, no analytics and no tracking. The only network use is one-time downloads: the models, the optional voices, and Apple's own speech model if you use the microphone. Everything else happens on your phone, and the code is open.
+SEE WHAT IT IS DOING
+Watch the writing speed, the memory in use and the temperature. See an estimate of the water and energy saved compared with a data centre, with the working shown. Lantern writes ahead of your reading, then rests the chip to stay cooler.
 
-Models are open weights from Meta, Alibaba, Microsoft, HuggingFace and Stability AI, converted for Apple silicon by the MLX community. They can be wrong, and small models are wrong more often. Treat Lantern as a fast, private writing and explaining partner, and check anything that matters.
+PRIVATE BECAUSE OF HOW IT IS BUILT
+• No account, no ads, no analytics, no tracking.
+• Chats delete themselves seven days after your last message, or sooner if you say so.
+• The internet is used only for downloads you ask for, and for Apple's speech model the first time you speak.
+• The code is open for anyone to read.
 
-Requires an iPhone with 4 GB of memory or more (iPhone 11 or later). Larger models need 6 GB or 8 GB.
+FOR THE CURIOUS
+Choose from several open models, add your own from Hugging Face, run a speed test, or answer with Apple Intelligence on devices that have it.
 
-## Keywords (100, comma separated, no spaces)
+GOOD TO KNOW
+Models can be wrong, and small ones are wrong more often. Check anything that matters, including translations. The guides are general information, not medical advice, and do not replace a doctor or training. In an emergency, call for help first.
 
-offline,ai,chat,private,local,llm,assistant,no internet,first aid,travel,tutor,mlx,on-device,airplane
+Needs iOS 26 or iPadOS 26 and a one-time model download. Larger models need 6 GB or 8 GB of memory.
+
+Built with Llama. Drawing is powered by Stability AI.
+
+## Description for Mac (4000)
+
+Lantern runs a language model entirely on your Mac. There is no server and no account. Download a model once, then ask anything on a plane, on a train or anywhere the Wi-Fi is not. Your chats, photos and voice are never sent to us or to anyone else.
+
+ASK ANYTHING, WITH NO CONNECTION
+• Get explanations, lists, rewrites, summaries and first drafts.
+• Drop a photo on the window and ask about it.
+• Draw a picture from a description.
+• Speak instead of typing, and have answers read aloud.
+• Share an answer as a card or as text, only when you choose to.
+
+WATCH YOUR MAC THINK
+Open live readings beside the chat: writing speed, graphics chip, processor, memory, temperature and battery. See an estimate of the water and energy saved compared with a data centre, with the working shown.
+
+HELPERS FOR WHEREVER YOU ARE
+Roadside, First aid and Outdoors open the matching page from guides built into the app, word for word, before the model writes anything. There are helpers for homework, travel, days out, electronics and plain curiosity too.
+
+KNOW BEFORE YOU DOWNLOAD
+Lantern reads your Mac's memory, space and chip, then tells you which models fit easily, which are a tight fit and which will not run. The smallest writing model is under 700 MB.
+
+PRIVATE BECAUSE OF HOW IT IS BUILT
+• No account, no ads, no analytics, no tracking.
+• Chats delete themselves seven days after your last message, or sooner if you say so.
+• The internet is used only for downloads you ask for, and for Apple's speech model the first time you speak.
+• The code is open for anyone to read.
+
+FOR THE CURIOUS
+Choose from several open models, add your own from Hugging Face, run a speed test, or answer with Apple Intelligence on Macs that have it.
+
+GOOD TO KNOW
+Models can be wrong, and small ones are wrong more often. Check anything that matters, including translations. The guides are general information, not medical advice, and do not replace a doctor or training. In an emergency, call for help first.
+
+Needs a Mac with Apple silicon, macOS 15 and a one-time model download. Speaking to it needs macOS 26.
+
+Built with Llama. Drawing is powered by Stability AI.
 
 ## Categories
 
-Primary: Productivity. Secondary: Utilities.
+Primary: Productivity. Secondary: Utilities. Not Medical: first aid is one helper of several, and medical apps get a closer review.
 
 ## Age rating
 
-See `age-rating.md`. Recommended answers give 17+, because the model can produce unrestricted text.
+See `age-rating.md`.
 
-## Support and privacy URLs
+## URLs
 
 Support: https://rabiats.github.io/lantern-site/support
 Privacy policy: https://rabiats.github.io/lantern-site/privacy
@@ -69,3 +113,9 @@ Marketing: https://rabiats.github.io/lantern-site/
 ## What's new (version 1.0)
 
 First release.
+
+## Before pressing Submit
+
+- [ ] Someone with first aid training has read the first aid guide. Until then nothing here may call the guides "reviewed", and no screenshot shows first aid steps.
+- [ ] The emergency numbers are checked for every country the app is sold in.
+- [ ] If Lantern will earn money, register at stability.ai/community-license first. The drawing model's licence asks for it. It is free under US $1M a year.

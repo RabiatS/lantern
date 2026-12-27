@@ -103,6 +103,14 @@ enum WindowSnapshot {
 
     static func scheduleIfRequested() {
         guard let path = LaunchArguments.value(for: "snapshot") else { return }
+        // In front, so the window is drawn as someone using it sees it.
+        NSApp.activate(ignoringOtherApps: true)
+        // `--look=light|dark`, whatever the Mac itself is set to.
+        switch LaunchArguments.value(for: "look") {
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        default: break
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             func log(_ text: String) { FileHandle.standardError.write((text + "\n").data(using: .utf8)!) }
             guard let window = NSApp.windows.first(where: { $0.isVisible }) ?? NSApp.windows.first else {

@@ -5,8 +5,8 @@ import Foundation
 /// their hashes and bullets their dashes. This rewrites the block syntax into
 /// something inline rendering can show, and leaves everything else alone.
 nonisolated enum MarkdownLite {
-    /// Block syntax to inline: `## Title` becomes `**Title**`, `- item` and
-    /// `* item` become `• item`. Numbered lists already read fine. Fenced code
+    /// Block syntax to inline: `## Title` becomes `**Title**`, `- item`,
+    /// `* item` and `+ item` become `• item`. Numbered lists already read fine. Fenced code
     /// keeps its fences so it stays visibly code.
     static func normalize(_ text: String) -> String {
         var output: [String] = []
@@ -71,7 +71,7 @@ nonisolated enum MarkdownLite {
         let rest = line.dropFirst(leading.count)
         guard rest.count >= 2 else { return nil }
         let marker = rest.first!
-        guard marker == "-" || marker == "*", rest.dropFirst().first == " " else { return nil }
+        guard marker == "-" || marker == "*" || marker == "+", rest.dropFirst().first == " " else { return nil }
         // `**bold**` at the start of a line is emphasis, not a bullet.
         if marker == "*", rest.dropFirst().first == "*" { return nil }
         return leading + "• " + rest.dropFirst(2)

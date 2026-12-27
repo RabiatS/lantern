@@ -81,7 +81,7 @@ nonisolated enum ReplyBlocks {
         var shown = spaced ? String(text.dropLast(tail)) : text
         let lineStart = shown.lastIndex(of: "\n").map { shown.index(after: $0) } ?? shown.startIndex
         let line = shown[lineStart...].trimmingCharacters(in: .whitespaces)
-        let isMark = !line.isEmpty && (line.allSatisfy { "-*#".contains($0) }
+        let isMark = !line.isEmpty && (line.allSatisfy { "-*+#".contains($0) }
             || (line.count <= 3 && line.first!.isNumber && ".)".contains(line.last!)))
         if isMark { shown = String(shown[..<lineStart]) }
         return shown

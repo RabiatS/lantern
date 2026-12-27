@@ -140,7 +140,7 @@ benchmark. Generation parameters come from the tier: the KV window is 2048,
 4096 or 8192 tokens through `maxKVSize`, which makes MLX use a rotating cache
 so a long chat cannot grow without bound.
 
-**GuideLibrary** grounds the safety helpers (`Persona` in the code). Three reviewed texts ship in
+**GuideLibrary** grounds the safety helpers (`Persona` in the code). Three written guides ship in
 the app bundle (first aid, roadside, outdoors), split into passages at their
 headings. On every send from one of those helpers the question is scored
 against the passages with BM25 over stemmed words, heading words counted three

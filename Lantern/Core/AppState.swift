@@ -258,19 +258,20 @@ final class AppState {
         case "pick": store.seedPreviewInstalled([ModelCatalog.qwen2VL2B]); store.seedPreviewMissing(ModelCatalog.llama3_2_1B)
         default: break
         }
-        impact.seedPreview(replies: 214, tokens: 18_930, seconds: 231, characters: 96_400)
+        impact.seedPreview(replies: 214, tokens: 18_930, seconds: 480, characters: 96_400)
         var chat = Conversation(modelId: ModelCatalog.qwen2_5_1_5B.id)
         chat.messages = [
             ChatMessage(role: .user, text: "Someone has a deep cut on their hand that will not stop bleeding."),
             ChatMessage(role: .assistant, text: "1. Press hard, directly on the cut. Use a clean cloth.\n2. Do not lift it to look. Add more cloth on top.\n3. Keep pressing for ten minutes. Raise the hand.\n4. Watch for signs of shock. Pale, cold or faint.\n\nIs the cloth soaking through?",
-                        stats: GenerationStats(promptTokens: 412, generatedTokens: 78, tokensPerSecond: 81.4, promptSeconds: 0.31, timeToFirstToken: 0.38),
+                        stats: GenerationStats(promptTokens: 412, generatedTokens: 78, tokensPerSecond: 39.6, promptSeconds: 0.31, timeToFirstToken: 0.38),
                         sources: ["Severe bleeding", "Shock"]),
         ]
         chat.refreshTitle()
         chat.persona = .firstAid
         history = [chat] + Self.previewHistory
         lastStats = chat.messages.last?.stats
-        speedTrace = [6, 8, 30, 58, 71, 69, 74, 78, 75, 79, 77, 80, 78, 82, 80, 81, 79, 82, 83, 81]
+        // At the pace replies are held to, see `WritingPace`.
+        speedTrace = [6, 14, 29, 37, 39, 40, 39, 40, 40, 39, 40, 40, 39, 40, 40, 40, 39, 40, 40, 40]
         switch LaunchArguments.value(for: "scene") {
         case "chat":
             current = chat
@@ -296,10 +297,26 @@ final class AppState {
             persona = .roadside
         case "helper":
             persona = .outdoors
+        case "packing":
+            current = Self.previewPacking
+            persona = .dayOut
+            history = [current] + Self.previewHistory
+        case "tyre":
+            // The guide's own page, as `send` shows it.
+            let page = GuideLibrary().passages(in: .roadside).first { $0.title == "Flat tyre" }
+            var tyre = Conversation(modelId: selectedEntry.id, messages: [
+                ChatMessage(role: .user, text: "I have a flat tyre. What do I do?"),
+                ChatMessage(role: .assistant, text: ReplyBlocks.numbered(fromGuide: page?.text ?? ""), sources: ["Flat tyre"]),
+            ])
+            tyre.persona = .roadside
+            tyre.refreshTitle()
+            current = tyre
+            persona = .roadside
+            history = [tyre] + Self.previewHistory
         default: break
         }
         context = ContextUsage(tokens: 1_204, limit: 8_192)
-        live = LiveStats(tokens: 44, elapsed: 0.53, tokensPerSecond: 83.0,
+        live = LiveStats(tokens: 44, elapsed: 1.1, tokensPerSecond: 40.0,
                          memory: MemorySnapshot(mlxActive: 760_000_000, mlxCache: 0, mlxPeak: 790_000_000,
                                                 available: 6_100_000_000, thermalState: LaunchArguments.has("hot") ? .serious : .nominal))
     }
@@ -333,6 +350,19 @@ final class AppState {
         streamingText = nil
         streamingMessageId = nil
     }
+
+    /// A reply Llama 3.2 1B wrote in the app on 27 Dec 2026, kept as it came.
+    /// App Store pictures show what the app does, not what we wish it said.
+    private static let previewPacking: Conversation = {
+        let reply = "Here's a list for a weekend by the sea:\n\n* Clothing:\n\t+ 3 tops\n\t+ 2 bottoms\n\t+ 1 dress\n\t+ Undergarments and socks\n\t+ Comfortable shoes\n\t+ Lightweight jacket\n\t+ Swimwear\n* Toiletries:\n\t+ Toothbrush and toothpaste\n\t+ Deodorant\n\t+ Shampoo and conditioner\n\t+ Soap\n\t+ Razor and shaving cream (if needed)\n* Electronics:\n\t+ Phone\n\t+ Camera\n\t+ Portable charger\n* Food and drinks:\n\t+ Water bottle\n\t+ Non-perishable snacks\n\t+ Fruits and vegetables\n\t+ Cheese and crackers\n* Miscellaneous:\n\t+ Sunscreen\n\t+ Insect repellent\n\t+ Beach towel\n\t+ Cash and ID\n\nEasy to forget: Don't forget to pack sunscreen."
+        var chat = Conversation(modelId: ModelCatalog.llama3_2_1B.id, messages: [
+            ChatMessage(role: .user, text: "What should I pack for a weekend by the sea?"),
+            ChatMessage(role: .assistant, text: reply),
+        ])
+        chat.persona = .dayOut
+        chat.refreshTitle()
+        return chat
+    }()
 
     /// A week of chats for the list, one a day old, down to one that goes today.
     private static let previewHistory: [Conversation] = {

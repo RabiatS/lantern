@@ -8,9 +8,10 @@ Everything App Store Connect asks for, ready to paste.
 | `listing.md` | Promotional text, description, keywords, categories, URLs |
 | `review-notes.md` | Notes for App Review: no account, how to try each feature |
 | `privacy-answers.md` | App Privacy answers: data not collected, and why that is true |
-| `age-rating.md` | Questionnaire answers and the reasoning for 17+ |
+| `age-rating.md` | Questionnaire answers and the reasoning for 18+ |
 | `featuring.md` | Editorial pitch |
-| `screenshots/` | 6.9 inch screenshots, 1320 by 2868, light and dark |
+| `screenshots/` | iPhone 1320 by 2868 and 1206 by 2622, iPad 2064 by 2752, Mac 2880 by 1800 |
+| `screenshots/make/` | How they are captured and composed |
 
 Support and privacy pages are hosted from the public `lantern-site` repository
 at https://rabiats.github.io/lantern-site/.

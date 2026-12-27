@@ -177,7 +177,7 @@ private struct Reply: View {
     }
 }
 
-/// The passages a reply was written from, as they were reviewed.
+/// The passages a reply was written from, as they were written.
 struct GuidePages: View {
     let title: String
     let passages: [Passage]

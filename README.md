@@ -206,7 +206,7 @@ knowledge instead of guesses. The notes below grow as the project does.
   session, pure core types are `nonisolated`, heavy work is `@concurrent` so it
   leaves the main actor.
 - A 1B model's own memory of first aid is not something to hand a person in
-  trouble. Retrieval over a few pages of reviewed text, with BM25 plus Apple's
+  trouble. Retrieval over a few pages of written guides, with BM25 plus Apple's
   on-device sentence embedding, fixes that without any extra download, and the
   reply can say which passage it came from.
 - Serialise requests to the model; never refuse them. Every "busy" error in an
