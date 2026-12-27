@@ -58,7 +58,23 @@ nonisolated struct ConversationStore: Sendable {
         for conversation in loadAll() where Self.expiry(of: conversation) <= now {
             if (try? delete(conversation.id)) != nil { removed += 1 }
         }
+        // One that cannot be read any more still has to go in time.
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        for file in files where (try? decoder.decode(Conversation.self, from: Data(contentsOf: file))) == nil {
+            let changed = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now
+            if changed.addingTimeInterval(TimeInterval(Self.retentionDays) * 86_400) <= now, (try? FileManager.default.removeItem(at: file)) != nil { removed += 1 }
+        }
         return removed
+    }
+
+    /// Every chat file, readable or not.
+    func deleteAll() {
+        for file in files { try? FileManager.default.removeItem(at: file) }
+    }
+
+    private var files: [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }
     }
 
     private func url(for id: UUID) -> URL {

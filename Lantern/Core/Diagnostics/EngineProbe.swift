@@ -110,6 +110,34 @@ enum EngineProbe {
             }
             return
         }
+        if LaunchArguments.has("leave") {
+            // Leave a chat mid-reply, then ask the next one about it.
+            Task { @MainActor in
+                func log(_ text: String) { FileHandle.standardError.write((text + "\n").data(using: .utf8)!) }
+                app.goHome()
+                app.send("My secret word is pineapple. Write a long story about a pineapple farmer.")
+                while (app.streamingText ?? "").count < 200 { try? await Task.sleep(for: .milliseconds(100)) }
+                let left = app.current
+                app.newConversation()
+                app.delete(left)
+                while app.isBusy { try? await Task.sleep(for: .milliseconds(100)) }
+                app.send("What is my secret word, and what have I asked you so far?")
+                while app.isBusy { try? await Task.sleep(for: .milliseconds(100)) }
+                log("probe: after leaving: \(app.current.messages.map(\.text))")
+                app.newConversation()
+                app.send("Pick any animal and describe it in one sentence.")
+                while (app.streamingText ?? "").count < 10 { try? await Task.sleep(for: .milliseconds(20)) }
+                app.profileChanged()
+                while app.isBusy { try? await Task.sleep(for: .milliseconds(100)) }
+                app.send("Which animal did you pick?")
+                while app.isBusy { try? await Task.sleep(for: .milliseconds(100)) }
+                log("probe: after a profile change: \(app.current.messages.map(\.text))")
+                app.delete(app.current)
+                app.delete(app.current)
+                quit()
+            }
+            return
+        }
         if LaunchArguments.has("voices") {
             // Download the natural voices, read with them in silence, delete them.
             Task { @MainActor in

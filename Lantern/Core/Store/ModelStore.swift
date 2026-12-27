@@ -30,7 +30,7 @@ nonisolated enum ModelStoreError: LocalizedError {
 }
 
 /// Downloads weights after install, keeps them on disk outside of backups, verifies
-/// every byte against the hub's checksums, and lets a model be removed or swapped.
+/// them against the hub's checksums (small settings files by size), and lets a model be removed or swapped.
 /// Nothing is bundled in the binary.
 @Observable
 final class ModelStore {
@@ -102,6 +102,7 @@ final class ModelStore {
             let url = directory(for: entry).appending(path: "install.json")
             if let data = try? Data(contentsOf: url),
                let model = try? JSONDecoder().decode(InstalledModel.self, from: data),
+               model.entryId == entry.id, !model.files.isEmpty,
                Self.filesPresent(model, in: directory(for: entry)) {
                 status[entry.id] = .installed(model)
             } else {
@@ -189,7 +190,7 @@ final class ModelStore {
         allowsCellular: Bool,
         report: @Sendable @escaping (Status) -> Void
     ) async throws -> InstalledModel {
-        let manifest = try await hub.manifest(for: entry.id)
+        let manifest = try await hub.manifest(for: entry.id, revision: entry.revision)
         if manifest.gated { throw HubError.gated(entry.id) }
 
         let fm = FileManager.default
@@ -212,6 +213,7 @@ final class ModelStore {
         for file in remaining {
             try Task.checkCancellation()
             let destination = directory.appending(path: file.path)
+            guard HuggingFaceHub.isInside(file.path) else { throw HubError.badResponse }
             try fm.createDirectory(
                 at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
             let resume = directory.appending(path: file.path + ".resume")

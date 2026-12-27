@@ -60,6 +60,9 @@ nonisolated struct ModelEntry: Identifiable, Hashable, Codable, Sendable {
     let gated: Bool
     /// Text only, or text and pictures.
     var kind: ModelKind = .text
+    /// The commit that was looked at: by us for the built-in models, by the
+    /// check on the Add screen for the rest. Only that one is downloaded.
+    var revision: String?
 
     /// Folder name inside the model store. Slashes are not allowed in a path.
     var folderName: String { id.replacingOccurrences(of: "/", with: "__") }
@@ -81,7 +84,8 @@ nonisolated enum ModelCatalog {
         comfortableTier: .compact,
         extraEOSTokens: ["<|eot_id|>"],
         contextWindow: 131_072,
-        gated: false
+        gated: false,
+        revision: "08231374eeacb049a0eade7922910865b8fce912"
     )
 
     /// Same class as the 1B, stronger at reasoning and code. 28 layers with only
@@ -97,7 +101,8 @@ nonisolated enum ModelCatalog {
         comfortableTier: .compact,
         extraEOSTokens: ["<|im_end|>"],
         contextWindow: 32_768,
-        gated: false
+        gated: false,
+        revision: "8b403126fc14f14cfc99bb4cfa72ecbc129ea677"
     )
 
     /// 1.8 GB of weights and 112 KB per token of context. Comfortable on 8 GB,
@@ -113,7 +118,8 @@ nonisolated enum ModelCatalog {
         comfortableTier: .pro,
         extraEOSTokens: ["<|eot_id|>"],
         contextWindow: 131_072,
-        gated: false
+        gated: false,
+        revision: "7f0dc925e0d0afb0322d96f9255cfddf2ba5636e"
     )
 
     /// Phi 3.5 mini has no grouped-query attention: 32 layers x 32 heads x 96,
@@ -132,7 +138,8 @@ nonisolated enum ModelCatalog {
         comfortableTier: nil,
         extraEOSTokens: ["<|end|>"],
         contextWindow: 131_072,
-        gated: false
+        gated: false,
+        revision: "7b2052fd882fe017300d4d42a4eb06a27b816af4"
     )
 
     /// The ceiling. 4.5 GB of weights leaves about 1.5 GB for everything else on
@@ -148,7 +155,8 @@ nonisolated enum ModelCatalog {
         comfortableTier: nil,
         extraEOSTokens: ["<|eot_id|>"],
         contextWindow: 131_072,
-        gated: false
+        gated: false,
+        revision: "241a666dad6cb93c8ff213d39a7f34a36bf26db4"
     )
 
     // MARK: Vision
@@ -168,7 +176,8 @@ nonisolated enum ModelCatalog {
         extraEOSTokens: ["<end_of_utterance>"],
         contextWindow: 16_384,
         gated: false,
-        kind: .vision
+        kind: .vision,
+        revision: "462811eef5e83cee4df69ef545b31cd6adf0cc50"
     )
 
     /// The one to reach for: reads a menu, a document, a diagram. 28 layers
@@ -186,7 +195,8 @@ nonisolated enum ModelCatalog {
         extraEOSTokens: ["<|im_end|>"],
         contextWindow: 32_768,
         gated: false,
-        kind: .vision
+        kind: .vision,
+        revision: "01af461cdb9574acc09084a0ef94e216e142b085"
     )
 
     /// The models Lantern ships knowing about, sized and tiered by hand.

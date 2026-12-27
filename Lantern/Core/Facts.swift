@@ -30,7 +30,7 @@ nonisolated enum Facts {
         "Models are best at language: rewriting, summarising, explaining, drafting. Treat facts from them as a lead, not an answer.",
         "The warmth you feel after a long session is the graphics chip working flat out. iOS slows it down before it gets too hot.",
         "\"Hallucination\" is the polite word for the model inventing something that sounds right. Smaller models do it more; asking for sources does not stop it.",
-        "The weights on this \(Platform.device) were checked byte for byte against the publisher's checksum when they were downloaded.",
+        "The weights on this \(Platform.device) were checked against the publisher's checksum when they were downloaded, so you have exactly what was published.",
         "The model was trained mostly on English text, so it is better in English than in other languages, and better at common topics than rare ones.",
         "A one-billion-number model can write a reply in the time it takes a server request to travel to a data centre and back.",
     ]

@@ -159,6 +159,9 @@ final class BundleStore {
     nonisolated private static func isVerified(_ file: FileBundle.File, in directory: URL) -> Bool {
         guard Integrity.fileSize(at: directory.appending(path: file.target)) == file.size else { return false }
         let note = try? String(contentsOf: directory.appending(path: file.target + ".verified"), encoding: .utf8)
-        return note == (file.sha256 ?? "size-only")
+        if note == (file.sha256 ?? "size-only") { return true }
+        // Small files used to be checked by size alone. Check them now, in place.
+        guard note == "size-only", file.size < 8 << 20, let expected = file.sha256 else { return false }
+        return (try? Integrity.sha256(of: directory.appending(path: file.target))) == expected
     }
 }

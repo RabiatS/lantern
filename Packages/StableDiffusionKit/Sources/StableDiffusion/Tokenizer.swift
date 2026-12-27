@@ -48,6 +48,8 @@ class CLIPTokenizer {
 
     var cache = [String: [String]]()
 
+    static let longest = 77
+
     init(merges: [String], vocabulary: [String: Int]) {
         self.bpeRanks = Dictionary(
             uniqueKeysWithValues:
@@ -128,7 +130,9 @@ class CLIPTokenizer {
         let bpeTokens = tokens.flatMap { bpe(text: String($0)) }
 
         // Map to token ids and return
-        let result = [bosToken] + bpeTokens.compactMap { vocabulary[$0] } + [eosToken]
+        // The text network has 77 places. A longer description stops there, as
+        // it does in the original, instead of ending the app.
+        let result = [bosToken] + bpeTokens.compactMap { vocabulary[$0] }.prefix(Self.longest - 2) + [eosToken]
 
         return result.map { Int32($0) }
     }

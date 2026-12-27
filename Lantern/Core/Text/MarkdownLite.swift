@@ -45,7 +45,13 @@ nonisolated enum MarkdownLite {
             allowsExtendedAttributes: false,
             interpretedSyntax: .inlineOnlyPreservingWhitespace,
             failurePolicy: .returnPartiallyParsedIfPossible)
-        return (try? AttributedString(markdown: normalized, options: options)) ?? AttributedString(text)
+        var words = (try? AttributedString(markdown: normalized, options: options)) ?? AttributedString(text)
+        // Links lose their address. A model invents most of them, and one made
+        // to misbehave could hide what was said to it inside one: a tap would
+        // send it. Nothing leaves the device, so nothing in a reply opens.
+        words.link = nil
+        words.imageURL = nil
+        return words
     }
 
     private static func heading(in line: String) -> String? {

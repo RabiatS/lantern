@@ -73,6 +73,8 @@ final class HangMonitor {
         encoder.dateEncodingStrategy = .iso8601
         guard var line = try? encoder.encode(hang) else { return }
         line.append(0x0A)
+        // A few thousand lines, then it starts again. It must not grow for ever.
+        if (Integrity.fileSize(at: url) ?? 0) > 256 << 10 { try? FileManager.default.removeItem(at: url) }
         if let handle = try? FileHandle(forWritingTo: url) {
             defer { try? handle.close() }
             _ = try? handle.seekToEnd()

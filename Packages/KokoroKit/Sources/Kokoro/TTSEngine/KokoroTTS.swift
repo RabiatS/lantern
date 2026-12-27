@@ -26,6 +26,8 @@ public final class KokoroTTS {
   public enum KokoroTTSError: Error {
     /// Thrown when input text exceeds maximum token count
     case tooManyTokens
+    /// None of the text has a sound the model knows
+    case nothingToSay
   }
   
   /// BERT model for encoding phoneme sequences
@@ -259,6 +261,7 @@ public final class KokoroTTS {
     guard inputIds.count <= Constants.maxTokenCount else {
       throw KokoroTTSError.tooManyTokens
     }
+    guard !inputIds.isEmpty else { throw KokoroTTSError.nothingToSay }
 
     // Add padding tokens at start and end
     let paddedInputIdsArray = [0] + inputIds + [0]

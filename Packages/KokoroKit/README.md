@@ -19,4 +19,5 @@ iPhones. Changes from upstream:
 - The starting phase is uniform noise, as in the original PyTorch code.
 - eSpeak (GPL), the voice archive reader, the timers and debug printing are gone.
 
-The weights are not here. The app downloads and checks them.
+The voice weights are not here. The app downloads and checks them. The two small
+`*_bart.safetensors` files are: they guess how to say words the dictionaries lack.

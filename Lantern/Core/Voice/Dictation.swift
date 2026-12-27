@@ -98,6 +98,7 @@ final class Dictation {
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
             throw DictationError(problem: .language)
         }
+        try Task.checkCancellation()
         let microphone = Microphone()
         let sound = try microphone.start(format: format)
         self.microphone = microphone

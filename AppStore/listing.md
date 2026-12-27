@@ -38,7 +38,7 @@ APPLE INTELLIGENCE, IF YOU HAVE IT
 On phones with Apple Intelligence you can answer with Apple's built-in model too, compare the two side by side, and let Apple's model help keep long chats going.
 
 PRIVACY BY CONSTRUCTION
-Lantern has no account, no analytics and no tracking. The only network use is the one-time download of model files. Everything else happens on your phone, and the code is open.
+Lantern has no account, no analytics and no tracking. The only network use is one-time downloads: the models, the optional voices, and Apple's own speech model if you use the microphone. Everything else happens on your phone, and the code is open.
 
 Models are open weights from Meta, Alibaba, Microsoft, HuggingFace and Stability AI, converted for Apple silicon by the MLX community. They can be wrong, and small models are wrong more often. Treat Lantern as a fast, private writing and explaining partner, and check anything that matters.
 

@@ -16,7 +16,8 @@ nonisolated enum CustomModels {
     static var entries: [ModelEntry] {
         cache.withLock { cached in
             if let cached { return cached }
-            let loaded = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([ModelEntry].self, from: $0) } ?? []
+            let loaded = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([ModelEntry].self, from: $0) }?
+                .filter { CustomModelInspector.isValidName($0.id) } ?? []
             cached = loaded
             return loaded
         }
@@ -47,6 +48,7 @@ nonisolated enum CustomModelError: LocalizedError {
     case notMLX
     case unsupportedType(String)
     case tooManyParameters(Double)
+    case closedTheApp(String)
     case unreadableConfig
     case notFound(String)
 
@@ -62,6 +64,7 @@ nonisolated enum CustomModelError: LocalizedError {
             "Lantern's MLX library cannot run \"\(type)\" models yet."
         case .tooManyParameters(let billions):
             String(format: "This model has about %.0f billion parameters. Lantern stops at 8 billion, above which a phone closes the app.", billions)
+        case .closedTheApp(let name): "Lantern closed while using \(name) last time. It may be broken or too big for this \(Platform.device). Send again to give it another go, or pick another model under This \(Platform.product)."
         case .unreadableConfig:
             "The model's config.json could not be read."
         case .notFound(let repo):
@@ -118,7 +121,7 @@ nonisolated enum CustomModelInspector {
     }
 
     private static func small(_ hub: HuggingFaceHub, _ repo: String, _ manifest: RemoteManifest, _ path: String) async throws -> Data? {
-        guard manifest.files.contains(where: { $0.path == path }) else { return nil }
+        guard let file = manifest.files.first(where: { $0.path == path }), file.size < 32 << 20 else { return nil }
         let (data, response) = try await hub.session.data(from: hub.downloadURL(repo: repo, revision: manifest.revision, path: path))
         guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else { return nil }
         return data
@@ -142,10 +145,28 @@ nonisolated enum CustomModelInspector {
         }
         let kvHeads = int("num_key_value_heads") ?? heads
         let headDim = int("head_dim") ?? (int("hidden_size").map { $0 / max(1, heads) } ?? 128)
+        let window = int("max_position_embeddings") ?? 4096
+        // These come from whoever made the model and go into the memory sum, so
+        // numbers no real model has are refused rather than multiplied.
+        guard (1 ... 512).contains(layers), (1 ... 1024).contains(heads), (1 ... 1024).contains(kvHeads),
+              (1 ... 8192).contains(headDim), (1 ... 100_000_000).contains(window),
+              (1 ... 10_000_000).contains(int("vocab_size") ?? 1), (1 ... 1_000_000).contains(int("hidden_size") ?? 1)
+        else { throw CustomModelError.unreadableConfig }
+        // Two answers to the same question: the loader might believe the other one.
+        if root["vision_config"] == nil, root["num_hidden_layers"] != nil, let inner = root["text_config"] as? [String: Any] {
+            for key in ["num_hidden_layers", "num_attention_heads", "num_key_value_heads", "head_dim", "hidden_size", "vocab_size"] {
+                guard let value = inner[key] as? NSNumber else { continue }
+                if (root[key] as? NSNumber)?.intValue != value.intValue { throw CustomModelError.unreadableConfig }
+            }
+        }
         let weights = manifest.files.filter { $0.path.hasSuffix(".safetensors") }.reduce(Int64(0)) { $0 + $1.size }
 
         let quantization = root["quantization"] as? [String: Any] ?? root["quantization_config"] as? [String: Any]
-        let bits = (quantization?["bits"] as? NSNumber)?.doubleValue ?? 16
+        // Layers may differ. The smallest gives the most numbers, so count by that.
+        let every = [quantization?["bits"]] + (quantization ?? [:]).values.map { ($0 as? [String: Any])?["bits"] }
+        let declared = every.compactMap { ($0 as? NSNumber)?.doubleValue }
+        let bits = declared.min() ?? 16
+        guard declared.allSatisfy((1 ... 32).contains) else { throw CustomModelError.unreadableConfig }
         // Quantised weights carry a scale and bias per group, about half a bit more.
         let bitsPerWeight = bits < 16 ? bits + 0.5 : bits
         let billions = Double(weights) * 8 / bitsPerWeight / 1e9
@@ -173,9 +194,10 @@ nonisolated enum CustomModelInspector {
             requiredTier: required,
             comfortableTier: comfortable,
             extraEOSTokens: eos,
-            contextWindow: int("max_position_embeddings") ?? 4096,
+            contextWindow: window,
             gated: false,
-            kind: isVision ? .vision : .text)
+            kind: isVision ? .vision : .text,
+            revision: manifest.revision)
     }
 
     /// Markers that end a reply. Models declare one end token, but many end a

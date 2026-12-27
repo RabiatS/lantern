@@ -14,14 +14,16 @@ label will read "Data Not Collected".
 ## Why that is the truthful answer
 
 - No account, no sign-in, no identifiers generated or stored.
-- No analytics, crash reporting, advertising or third-party SDKs of any kind.
+- No analytics, crash reporting, advertising or tracking SDKs
+  of any kind. Lantern is built with open source libraries that run on the
+  device; none of them sends anything.
 - Chats, photos and drawings are stored only on the device and deleted with
   the chat or after seven days. They are never transmitted.
 - Speech is turned into text on the device by Apple's SpeechAnalyzer. Audio is
   never written to disk or transmitted.
 - If the device lacks Apple's speech model, the system downloads it from Apple
   the first time someone speaks. No audio or text goes with that request.
-- The app itself makes one kind of network request: downloading model files
+- The app itself makes one kind of network request: downloading model and voice files
   from huggingface.co over HTTPS, at the user's request. Like any download,
   Hugging Face's servers receive the request; the app sends no identifier,
   no token and no user content with it. Apple's definition of "collected"

@@ -39,6 +39,12 @@ if [[ -f "$ASC_KEY_PATH" ]]; then
   AUTH=(-authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
 fi
 
+# What is uploaded must be a commit anyone can go back to.
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "Commit or put away the changes first:"; git status --short; exit 1
+fi
+echo "==> Commit $(git rev-parse HEAD)"
+
 mkdir -p "$OUT"
 rm -rf "$ARCHIVE" "$EXPORT"
 
@@ -48,6 +54,7 @@ xcodebuild test \
   -destination "$TEST_SIM" \
   -derivedDataPath DerivedData \
   -skipPackagePluginValidation -skipMacroValidation \
+  -onlyUsePackageVersionsFromResolvedFile \
   -quiet
 
 echo "==> Archive $PLATFORM, build $BUILD_NUMBER"
@@ -59,6 +66,7 @@ xcodebuild archive \
   -derivedDataPath DerivedData \
   -allowProvisioningUpdates "${AUTH[@]}" \
   -skipPackagePluginValidation -skipMacroValidation \
+  -onlyUsePackageVersionsFromResolvedFile \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   -quiet
 

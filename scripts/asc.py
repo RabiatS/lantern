@@ -5,7 +5,7 @@ openssl (no Python packages needed) and fetches or installs things.
   python3 scripts/asc.py install-profile "Lantern App Store"
   python3 scripts/asc.py POST /v1/profiles body.json
 """
-import base64, json, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, tempfile, os
+import base64, json, re, subprocess, sys, time, urllib.error, urllib.parse, urllib.request, tempfile, os
 KEY_ID="QLJD26FTGP"; ISSUER="83314295-c12b-4e10-a39d-35bee3e8ffc7"; P8=os.path.expanduser("~/.private_keys/AuthKey_QLJD26FTGP.p8")
 def b64(b): return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
 def token():
@@ -20,11 +20,15 @@ def token():
     assert der[i]==2; l=der[i+1]; s=der[i+2:i+2+l]
     r=r[-32:].rjust(32,b"\0"); s=s[-32:].rjust(32,b"\0")
     return f"{h}.{p}.{b64(r+s)}"
+def checked(path):
+    """The token goes to Apple and nowhere else."""
+    if not re.match(r"^/v\d+/", path): raise SystemExit("the path starts with /v1/ or similar")
+    return "https://api.appstoreconnect.apple.com"+path
 def get(path):
-    req=urllib.request.Request("https://api.appstoreconnect.apple.com"+path, headers={"Authorization":"Bearer "+token()})
+    req=urllib.request.Request(checked(path), headers={"Authorization":"Bearer "+token()})
     return json.load(urllib.request.urlopen(req))
 def post(path, body):
-    req=urllib.request.Request("https://api.appstoreconnect.apple.com"+path, data=json.dumps(body).encode(), method="POST",
+    req=urllib.request.Request(checked(path), data=json.dumps(body).encode(), method="POST",
         headers={"Authorization":"Bearer "+token(), "Content-Type":"application/json"})
     try: return json.load(urllib.request.urlopen(req))
     except urllib.error.HTTPError as e: raise SystemExit(f"{e.code}: {e.read().decode()[:800]}")
@@ -33,6 +37,7 @@ def install_profile(name):
     d = get("/v1/profiles?filter[name]=" + urllib.parse.quote(name) + "&fields[profiles]=name,uuid,profileContent,profileType")
     if not d.get("data"): raise SystemExit("no profile named " + name)
     a = d["data"][0]["attributes"]; content = base64.b64decode(a["profileContent"])
+    if not re.fullmatch(r"[0-9A-Fa-f-]{36}", a["uuid"]): raise SystemExit("unexpected profile id")
     # macOS reads .provisionprofile; iOS profiles are .mobileprovision.
     ext = ".provisionprofile" if a.get("profileType", "").startswith("MAC") else ".mobileprovision"
     for folder in ["~/Library/Developer/Xcode/UserData/Provisioning Profiles", "~/Library/MobileDevice/Provisioning Profiles"]:

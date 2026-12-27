@@ -513,7 +513,8 @@ final class Lexicon {
       } else if num.count == 3 && !num.hasSuffix("00") {
         extend_num(String(num.first!))
         if num[num.index(num.startIndex, offsetBy: 1)] == "0" {
-          result.append(lookup("O", tag: nil, stress: -2, ctx: nil) as! (String, Int))
+          let o = lookup("O", tag: nil, stress: -2, ctx: nil)
+          if let phoneme = o.0, let rating = o.1 { result.append((phoneme, rating)) }
           extend_num(String(num.last!), first: false)
         } else {
           extend_num(String(num.suffix(2)), first: false)

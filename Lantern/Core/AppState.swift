@@ -30,7 +30,7 @@ final class AppState {
     /// The "did you know" line for the current empty chat. Re-rolled per new chat.
     private(set) var fact = Facts.random()
     private let conversations: ConversationStore
-    let images = ImageStore()
+    let images: ImageStore
     /// The picture waiting in the composer, if any.
     var pendingImage: CGImage?
     let pictures = BundleStore(PictureModel.bundle, root: .applicationSupportDirectory.appending(path: "PictureModel", directoryHint: .isDirectory))
@@ -38,6 +38,9 @@ final class AppState {
     /// "Step 2 of 4" while a picture is being drawn.
     private(set) var pictureProgress: String?
     private var drawing: Task<Void, Never>?
+    private var compaction: Task<Void, Never>?
+    /// About you changed while a reply was being written.
+    private var profileIsStale = false
 
     private(set) var device: DeviceReport
     private(set) var engineState: InferenceEngine.State = .empty
@@ -92,6 +95,7 @@ final class AppState {
         current.messages.append(ChatMessage(role: .user, text: "Draw: \(prompt)"))
         persist()
         pictureProgress = "Loading the picture model"
+        let chat = current.id
         let root = pictures.root
         let tier = device.tier
         drawing = Task {
@@ -102,7 +106,7 @@ final class AppState {
             do {
                 // The chat model steps aside so the picture model has the memory.
                 await speaker.forgetNaturalVoice()
-        await engine.unload()
+                await engine.unload()
                 await syncEngineState()
                 for try await event in await maker.make(prompt: prompt, root: root, tier: tier) {
                     switch event {
@@ -111,6 +115,8 @@ final class AppState {
                     case .decoding:
                         pictureProgress = "Finishing the picture"
                     case .done(let image, let seconds):
+                        // The chat it was for may be gone by now.
+                        guard !Task.isCancelled, current.id == chat else { return }
                         let name = try images.save(image)
                         current.messages.append(ChatMessage(
                             role: .assistant,
@@ -187,7 +193,8 @@ final class AppState {
     /// The same guides, for the screen to show in their own words.
     private(set) var guides: GuideLibrary?
 
-    init(store: ModelStore = ModelStore(), conversations: ConversationStore = ConversationStore()) {
+    init(store: ModelStore = ModelStore(), conversations: ConversationStore = ConversationStore(), images: ImageStore = ImageStore()) {
+        self.images = images
         self.store = store
         self.conversations = conversations
         self.device = DeviceCapability.current()
@@ -204,6 +211,13 @@ final class AppState {
         if isPreview { seedPreview() }
         wirePressure()
         pressure.start()
+        Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3600))
+                guard let self else { return }
+                self.deleteExpired()
+            }
+        }
         hangs.context = { [weak self] in
             guard let self else { return ("", false, false) }
             return ("\(self.engineState)", self.isGenerating, self.isCompacting)
@@ -419,6 +433,8 @@ final class AppState {
     func addCustomModel(_ entry: ModelEntry) throws {
         try CustomModels.add(entry)
         customModels = CustomModels.entries
+        // Added again: the one in use is now the version just looked at.
+        if selectedEntry.id == entry.id { selectedEntry = entry }
         store.refresh()
     }
 
@@ -426,10 +442,9 @@ final class AppState {
     func removeCustomModel(_ entry: ModelEntry) {
         if selectedEntry == entry { select(ModelCatalog.defaultEntry) }
         Task {
-            if await engine.loadedEntry == entry { await engine.unload() }
-            if store.installedModel(for: entry) != nil {
-                do { try store.remove(entry) } catch { lastError = error.localizedDescription }
-            }
+            if await engine.loadedEntry?.id == entry.id { await engine.unload() }
+            // Half a download counts too.
+            do { try store.remove(entry) } catch { lastError = error.localizedDescription }
             try? CustomModels.remove(entry)
             customModels = CustomModels.entries
             await syncEngineState()
@@ -438,7 +453,7 @@ final class AppState {
 
     func removeModel(_ entry: ModelEntry) {
         Task {
-            if await engine.loadedEntry == entry { await engine.unload() }
+            if await engine.loadedEntry?.id == entry.id { await engine.unload() }
             do { try store.remove(entry) } catch { lastError = error.localizedDescription }
             // Never leave the light pointing at a model that is gone.
             if selectedEntry == entry, let other = store.installedEntries.first { select(other) }
@@ -459,6 +474,13 @@ final class AppState {
 
     /// Call after About you changes, so the next reply is written with it.
     func profileChanged() {
+        // Mid-reply it waits, so the turn being written stays in the model's memory.
+        if isBusy { profileIsStale = true } else { resetEngineConversation() }
+    }
+
+    private func applyProfile() {
+        guard profileIsStale, !isBusy else { return }
+        profileIsStale = false
         resetEngineConversation()
     }
 
@@ -484,6 +506,22 @@ final class AppState {
             return !text.isEmpty && !text.hasPrefix("(no reply:")
         })
     }
+
+    /// A model someone added can be broken in ways that end the app before any
+    /// error reaches us. A note is left while it works; finding it there next
+    /// time means it did, so say so once instead of closing again.
+    func beginTrial(defaults: UserDefaults = .standard) throws {
+        guard !usingApple, !ModelCatalog.builtIn.contains(where: { $0.id == selectedEntry.id }) else { return }
+        if defaults.string(forKey: Self.trialKey) == selectedEntry.id {
+            defaults.removeObject(forKey: Self.trialKey)
+            throw CustomModelError.closedTheApp(selectedEntry.displayName)
+        }
+        defaults.set(selectedEntry.id, forKey: Self.trialKey)
+    }
+
+    func endTrial(defaults: UserDefaults = .standard) { defaults.removeObject(forKey: Self.trialKey) }
+
+    private static let trialKey = "modelBeingTried"
 
     /// Load the selected model if it is not already resident. Reload on demand is
     /// this: after a pressure unload the next send lands here.
@@ -546,8 +584,11 @@ final class AppState {
     private func leaveChat() {
         lastError = nil
         speaker.stop()
-        guard let id = streamingMessageId else { return }
+        // Whatever is still being made was for the chat being left.
+        drawing?.cancel()
+        compaction?.cancel()
         reply?.cancel()
+        guard let id = streamingMessageId else { return }
         Task { await engine.cancelGeneration() }
         if let partial = streamingText, !partial.isEmpty {
             update(id) { $0.text = partial }
@@ -562,7 +603,7 @@ final class AppState {
     /// Everything in history, including the chat on screen.
     func deleteAllConversations() {
         leaveChat()
-        for conversation in history { try? conversations.delete(conversation.id) }
+        conversations.deleteAll()
         history.removeAll()
         images.purge(keeping: [])
         goHome()
@@ -684,6 +725,8 @@ final class AppState {
                     resetEngineConversation()
                     return
                 }
+                try beginTrial()
+                defer { endTrial() }
                 try await ensureLoaded()
                 // Near the end of the window, fold the older turns into a summary
                 // first, so the person does not have to start a new chat.
@@ -717,6 +760,8 @@ final class AppState {
                     var lastLive = started
                     var lastTokens = 0
                     live = LiveStats(tokens: 0, elapsed: 0, tokensPerSecond: 0, memory: await Self.snapshotOffMain())
+                    // Left while the model was loading: this belongs to no chat now.
+                    try Task.checkCancellation()
                     let events = usingApple ? await apple.stream(modelPrompt) : await engine.stream(modelPrompt, imageURL: imageURL)
                     for try await event in events {
                         switch event {
@@ -783,6 +828,10 @@ final class AppState {
             // The person may have moved to another chat; leaveChat saved this one.
             if current.id == chat { persist() }
             await syncEngineState()
+            // Finished, so the reply counts as said when the model is told again.
+            if streamingMessageId == assistant.id { streamingMessageId = nil }
+            isGenerating = false
+            applyProfile()
         }
     }
 
@@ -824,12 +873,17 @@ final class AppState {
     /// the summary took over.
     func compact() {
         guard !isBusy, context?.tokens ?? 0 > 0 else { return }
-        Task { await compactNow() }
+        compaction = Task {
+            await compactNow()
+            compaction = nil
+            applyProfile()
+        }
     }
 
     private func compactNow() async {
         isCompacting = true
         defer { isCompacting = false }
+        let chat = current.id
         do {
             try await ensureLoaded()
             if usingApple {
@@ -839,10 +893,12 @@ final class AppState {
             // When Apple's model is available it writes the summary: the
             // downloaded model keeps its memory and the phone its time.
             let summary = try await engine.compact(using: appleStatus.isAvailable ? apple : nil)
+            guard !Task.isCancelled, current.id == chat else { return }
             current.messages.append(ChatMessage(
                 role: .system,
                 text: "Older messages were summarised to keep the conversation going: " + summary))
             persist()
+        } catch is CancellationError {
         } catch EngineError.nothingToCompact {
             // Too short to matter; the rotating cache handles it.
         } catch {
@@ -882,16 +938,25 @@ final class AppState {
         }
         pressure.onBackground = { [weak self] in
             guard let self else { return }
+            self.endTrial()
             Task { await self.engine.dropContext() }
         }
         pressure.onForeground = { [weak self] in
             guard let self else { return }
             self.refreshDevice()
             self.pressure.clear()
-            if self.conversations.purgeExpired() > 0 {
-                self.history = self.conversations.loadAll()
-            }
+            self.deleteExpired()
         }
+    }
+
+    /// Chats past their seven days, and the pictures that were in them. At
+    /// launch, whenever the app comes back, and every hour while it stays open.
+    func deleteExpired(now: Date = Date()) {
+        guard !isPreview else { return }
+        if conversations.purgeExpired(now: now) > 0 { history = conversations.loadAll() }
+        // The one on screen goes too, unless something is being written in it.
+        if !current.messages.isEmpty, !isBusy, ConversationStore.expiry(of: current) <= now { goHome() }
+        images.purge(keeping: Set((history + [current]).flatMap { $0.messages.compactMap(\.imageName) }))
     }
 
     private func unloadForPressure() async {
@@ -912,6 +977,8 @@ final class AppState {
                 benchmarkProgress = nil
             }
             do {
+                try beginTrial()
+                defer { endTrial() }
                 try await ensureLoaded()
                 let kind = usingApple ? BackendKind.apple : .lantern
                 let runner = BenchmarkRunner(engine: usingApple ? apple : engine, backend: kind)

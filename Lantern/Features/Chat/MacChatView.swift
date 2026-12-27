@@ -220,6 +220,8 @@ private struct SidebarStatus: View {
 /// Read a picture file dropped on the window or chosen from Finder.
 enum MacImageFile {
     static func cgImage(at url: URL) -> CGImage? {
+        // A picture dragged from a web page can arrive as a web address.
+        guard url.isFileURL else { return nil }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         guard let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image),

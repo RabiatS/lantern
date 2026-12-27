@@ -104,6 +104,7 @@ struct EnglishNum2Word {
   }
   
   private func toCardinal(_ number: Int) -> String {
+    if number == .min { return "" }
     if number < 0 {
       return negWord + toCardinal(abs(number))
     }

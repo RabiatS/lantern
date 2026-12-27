@@ -78,6 +78,8 @@ struct Composer: View {
             app.speaker.stop()
             Task { await dictation.finish() }
         }
+        // Asked some other way, such as tapping a suggested line.
+        .onChange(of: app.isBusy) { if app.isBusy { Task { await dictation.finish() } } }
         .onDisappear { Task { await dictation.finish() } }
         .sensoryFeedback(.impact(weight: .light), trigger: dictation.isOn)
         .alert("Speaking is not available", isPresented: Binding(get: { dictation.problem != nil }, set: { if !$0 { dictation.problem = nil } }), presenting: dictation.problem) { problem in

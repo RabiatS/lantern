@@ -4,7 +4,7 @@ import Testing
 
 struct PictureModelTests {
     @Test func manifestIsTheHalfPrecisionTurboUnderTheBasePresetNames() {
-        let weights = PictureModel.files.filter { $0.sha256 != nil }
+        let weights = PictureModel.files.filter { $0.target.hasSuffix(".safetensors") }
         #expect(weights.count == 3)
         for file in weights {
             #expect(file.source.contains(".fp16."))

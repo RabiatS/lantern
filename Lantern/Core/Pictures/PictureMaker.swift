@@ -24,18 +24,18 @@ nonisolated enum PictureModel {
     static let bundle = FileBundle(repo: repo, revision: revision, folder: "models/\(presetId)", files: files)
 
     static let files: [File] = [
-        File(source: "unet/config.json", target: "unet/config.json", size: 1867, sha256: nil),
+        File(source: "unet/config.json", target: "unet/config.json", size: 1867, sha256: "ca09d494527ebe13343006e22b4468d45bf12aa34e76cf03639b6dbba1fb5c6d"),
         File(source: "unet/diffusion_pytorch_model.fp16.safetensors", target: "unet/diffusion_pytorch_model.safetensors",
              size: 1_731_904_736, sha256: "40ec400881e27d1376c7c95c5bd495f407b33756e80eb6365e301c33a07af6e5"),
-        File(source: "text_encoder/config.json", target: "text_encoder/config.json", size: 618, sha256: nil),
+        File(source: "text_encoder/config.json", target: "text_encoder/config.json", size: 618, sha256: "9f6935d3d41bf8ce49b1d7ed912b29e770649d1aa3f3972215284f9397cd97d2"),
         File(source: "text_encoder/model.fp16.safetensors", target: "text_encoder/model.safetensors",
              size: 680_820_392, sha256: "bc1827c465450322616f06dea41596eac7d493f4e95904dcb51f0fc745c4e13f"),
-        File(source: "vae/config.json", target: "vae/config.json", size: 655, sha256: nil),
+        File(source: "vae/config.json", target: "vae/config.json", size: 655, sha256: "699a58ef7ecf3bffa201a507a3eaa3eed7efabab457ac547bf82df798b52a9be"),
         File(source: "vae/diffusion_pytorch_model.fp16.safetensors", target: "vae/diffusion_pytorch_model.safetensors",
              size: 167_335_342, sha256: "3e4c08995484ee61270175e9e7a072b66a6e4eeb5f0c266667fe1f45b90daf9a"),
-        File(source: "scheduler/scheduler_config.json", target: "scheduler/scheduler_config.json", size: 553, sha256: nil),
-        File(source: "tokenizer/vocab.json", target: "tokenizer/vocab.json", size: 1_059_962, sha256: nil),
-        File(source: "tokenizer/merges.txt", target: "tokenizer/merges.txt", size: 524_619, sha256: nil),
+        File(source: "scheduler/scheduler_config.json", target: "scheduler/scheduler_config.json", size: 553, sha256: "5599066c725fc2747a201fa3165ad7c8c3de3be629ce325451752e8f94c0d1ae"),
+        File(source: "tokenizer/vocab.json", target: "tokenizer/vocab.json", size: 1_059_962, sha256: "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"),
+        File(source: "tokenizer/merges.txt", target: "tokenizer/merges.txt", size: 524_619, sha256: "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a"),
     ]
 
     static var totalBytes: Int64 { files.reduce(0) { $0 + $1.size } }

@@ -103,6 +103,9 @@ actor InferenceEngine {
     private var generation: Task<Void, Never>?
     private let pacer = Pacer()
     private(set) var contextTokens = 0
+    /// Changes with every conversation begun, so a reply or summary that ends
+    /// late is not written into the memory of the next chat.
+    private var conversation = UUID()
 
     var loadedEntry: ModelEntry? { loaded }
 
@@ -130,9 +133,12 @@ actor InferenceEngine {
                 eosTokenIds: [],
                 toolCallFormat: nil)
             let loader = TransformersTokenizerLoader(pacer: pacer)
-            let context: ModelContext = switch entry.kind {
-            case .text: try await LLMModelFactory.shared._load(configuration: configuration, tokenizerLoader: loader)
-            case .vision: try await VLMModelFactory.shared._load(configuration: configuration, tokenizerLoader: loader)
+            // A broken file becomes an error to read, not the end of the app.
+            let context: ModelContext = try await withError {
+                switch entry.kind {
+                case .text: try await LLMModelFactory.shared._load(configuration: configuration, tokenizerLoader: loader)
+                case .vision: try await VLMModelFactory.shared._load(configuration: configuration, tokenizerLoader: loader)
+                }
             }
             container = ModelContainer(context: context)
             loaded = entry
@@ -177,6 +183,7 @@ actor InferenceEngine {
         instructions: String?, history: [ChatMessage], pictureURL: (@Sendable (String) -> URL)? = nil,
         steady: Bool = false, varied: Bool = false
     ) async throws {
+        conversation = UUID()
         guard container != nil else { throw EngineError.noModelLoaded }
         self.instructions = instructions
         self.steady = steady
@@ -270,6 +277,7 @@ actor InferenceEngine {
                 return
             }
             let previous = generation
+            let conversation = conversation
             state = .generating(loaded.id)
             let task = Task {
                 // One request at a time. Whatever was running is cancelled and
@@ -306,7 +314,7 @@ actor InferenceEngine {
                             break
                         }
                     }
-                    if recordInHistory {
+                    if recordInHistory, self.conversation == conversation {
                         self.history.append(.user(prompt, images: images))
                         self.history.append(.assistant(reply))
                         if !images.isEmpty { self.conversationHasImage = true }
@@ -317,7 +325,7 @@ actor InferenceEngine {
                 } catch {
                     // A cancelled or failed turn leaves the session's cache in an
                     // unknown state. Rebuild from the list next time.
-                    if recordInHistory {
+                    if recordInHistory, self.conversation == conversation {
                         self.session = nil
                         if !reply.isEmpty {
                             self.history.append(.user(prompt, images: images))
@@ -392,6 +400,7 @@ actor InferenceEngine {
     func compact(using summariser: AppleEngine? = nil) async throws -> String {
         guard container != nil else { throw EngineError.noModelLoaded }
         let keep = 4
+        let conversation = conversation
         guard history.count > keep + 1 else { throw EngineError.nothingToCompact }
         let older = history.prefix(history.count - keep)
         let recent = Array(history.suffix(keep))
@@ -415,6 +424,7 @@ actor InferenceEngine {
             }
         }
         summary = summary.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard self.conversation == conversation else { throw CancellationError() }
         guard !summary.isEmpty else { throw EngineError.nothingToCompact }
 
         history = [

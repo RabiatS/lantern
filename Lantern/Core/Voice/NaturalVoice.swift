@@ -84,7 +84,7 @@ actor NaturalSpeaker {
         styles[voice.file] = style
         defer { Memory.clearCache() }
         // A little slower than conversation: these are instructions.
-        let (samples, _) = try engine.generateAudio(voice: style, language: voice.file.hasPrefix("b") ? .enGB : .enUS, text: text, speed: 0.95)
+        let (samples, _) = try withError { try engine.generateAudio(voice: style, language: voice.file.hasPrefix("b") ? .enGB : .enUS, text: text, speed: 0.95) }
         // Never play static at someone. The caller has another voice ready.
         guard let peak = samples.map(abs).max(), peak.isFinite, peak > 0.01, peak < 1.5, samples.allSatisfy(\.isFinite) else { throw Failure.badSound }
         return samples

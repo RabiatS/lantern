@@ -17,7 +17,12 @@ nonisolated struct ImageStore: Sendable {
     }
 
     func url(for name: String) -> URL {
-        directory.appending(path: name)
+        directory.appending(path: Self.isOwn(name) ? name : "missing.jpg")
+    }
+
+    /// Only names `save` makes, so a stored name can never point elsewhere.
+    static func isOwn(_ name: String) -> Bool {
+        name.hasSuffix(".jpg") && UUID(uuidString: String(name.dropLast(4))) != nil
     }
 
     /// Save a picture and return its file name.

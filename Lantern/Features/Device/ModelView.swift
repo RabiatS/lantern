@@ -234,7 +234,7 @@ struct DownloadProgress: View {
         switch app.store.status(for: entry) {
         case .fetchingManifest: "Checking the files"
         case .waitingForNetwork: "Waiting for Wi-Fi. It starts by itself."
-        case .verifying: "Checking every byte"
+        case .verifying: "Checking the download"
         default: entry.job
         }
     }

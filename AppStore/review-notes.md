@@ -8,7 +8,8 @@ How to try it:
 1. On first launch tap Get started, leave "Everyday" (Llama 3.2 1B, 663 MB)
    chosen and tap Download. It needs Wi-Fi by default; a toggle in Settings
    allows cellular. The download is
-   verified against the publisher's checksums.
+   locked to one published version, and the weights are verified against the
+   publisher's checksums.
 2. Tap Start when it is full. Type anything. Replies stream in
    under a second on a recent iPhone.
 3. Turn on airplane mode and send another message. Nothing changes: no
@@ -25,6 +26,8 @@ Optional features that need a larger download:
 
 - Photos: under This iPhone, get "Sees photos, small" (SmolVLM 500M) or
   "Sees photos" (Qwen2-VL 2B), then use the plus button beside the text box.
+- Natural voices: under Settings, Reading voice, 315 MB. Replies can then be read
+  aloud on the device. Apple's built-in voices work without a download.
 - Drawing: get "Draws pictures" (SD-Turbo) in the same list, type a description,
   then choose "Draw a picture" from the plus button. This needs an iPhone with 6 GB of memory or more.
 
@@ -40,11 +43,12 @@ used, so there is no speech recognition permission.
 The models are open weights published by their authors (Meta, Alibaba,
 Microsoft, HuggingFace, Stability AI) and converted for Apple silicon by the
 MLX community. The app downloads them from huggingface.co over HTTPS. The
+optional natural voices (Settings, Reading voice) come from there too. The
 only other network use is the system fetching Apple's speech model, if it is
 missing, the first time someone speaks. Lantern does not run in the iOS Simulator because
 the inference library needs a physical GPU; please review on a device.
 
-The app collects no data, has no analytics and no third-party SDKs. Chats are
+The app collects no data, has no analytics and no tracking SDKs. Chats are
 stored on the device for seven days and then deleted.
 
 Contact for review questions: rabiat.dev@gmail.com

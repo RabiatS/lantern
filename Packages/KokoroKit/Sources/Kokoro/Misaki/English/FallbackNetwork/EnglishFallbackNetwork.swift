@@ -63,7 +63,7 @@ final class EnglishFallbackNetwork {
   }
   
   func callAsFunction(_ word: MToken) -> (phoneme: String, rating: Int) {
-    let tokenIds = graphemesToTokens(word.text)
+    let tokenIds = graphemesToTokens(String(word.text.prefix(60)))  // The network has 64 places
     let inputIds = MLXArray(tokenIds).reshaped([1, tokenIds.count])
     let generatedIds = model.generate(inputIds: inputIds)
     let outputText = tokensToPhonemes(generatedIds.asArray(Int.self))

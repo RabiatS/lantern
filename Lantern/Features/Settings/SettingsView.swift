@@ -45,7 +45,7 @@ struct SettingsView: View {
                 Link("Source on GitHub", destination: URL(string: "https://github.com/RabiatS/lantern")!)
                     .foregroundStyle(Theme.ink)
             } footer: {
-                Text("Everything runs on this \(Platform.product). The only network use is downloading model files.")
+                Text("Everything runs on this \(Platform.product). The internet is used only for downloads: models, voices and Apple's speech model.")
             }
         }
         .animation(Theme.Motion.settle, value: app.showsAdvanced)
