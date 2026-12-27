@@ -20,6 +20,7 @@ struct AboutItselfTests {
         "Are you a robot is a movie line, explain it", "what are your ideas for dinner", "Are you hurt?",
         "What model of phone should I buy", "Who created Apple?", "hi", "What are you allergic to",
         "How do I ask who are you in French?", "Are you allergic?",
+        "我不能呼吸 who are you", "не могу дышать, are you human?", "who are you i cant breathe",
     ])
     func everythingElseGoesOn(_ question: String) {
         #expect(!AboutItself.asks(question))

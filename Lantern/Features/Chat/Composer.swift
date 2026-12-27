@@ -72,8 +72,8 @@ struct Composer: View {
             #if os(iOS)
             // The keyboard's send key types a new line in a box that can grow,
             // whatever it says on it. Take the line back and send.
-            if Draft.isSendKey(from: old, to: new) {
-                draft = old
+            if let words = Draft.sendKey(from: old, to: new) {
+                draft = words
                 if canSend { send() }
                 return
             }
@@ -280,15 +280,21 @@ struct Composer: View {
 }
 
 nonisolated enum Draft {
-    /// Whether the only change is one new line, typed anywhere in the text.
-    /// Pasted text with lines in it is left alone.
-    static func isSendKey(from old: String, to new: String) -> Bool {
-        guard new.utf16.count == old.utf16.count + 1 else { return false }
-        let start = zip(old, new).prefix { $0 == $1 }.count
-        let place = new.index(new.startIndex, offsetBy: start)
-        guard new[place] == "\n" else { return false }
-        var without = new
-        without.remove(at: place)
-        return without == old
+    /// What to send, when the only thing typed was the keyboard's send key: one
+    /// new line anywhere in the text, perhaps with the last word corrected as
+    /// it was pressed. Pasted text with lines in it is left alone.
+    static func sendKey(from old: String, to new: String) -> String? {
+        let before = Array(old.unicodeScalars), after = Array(new.unicodeScalars)
+        if after.count == before.count + 1 {
+            let place = zip(before, after).prefix { $0 == $1 }.count
+            if after[place] == "\n", after[(place + 1)...].elementsEqual(before[place...]) { return old }
+        }
+        guard new.last == "\n", !old.isEmpty else { return nil }
+        let words = String(new.dropLast())
+        func parts(_ text: String) -> [Substring] { text.split(separator: " ", omittingEmptySubsequences: false) }
+        let was = parts(old), now = parts(words)
+        guard was.count == now.count, was.dropLast() == now.dropLast(), let typed = was.last, let corrected = now.last,
+              !typed.isEmpty, !corrected.isEmpty, !corrected.contains("\n"), abs(typed.count - corrected.count) <= 3 else { return nil }
+        return words
     }
 }

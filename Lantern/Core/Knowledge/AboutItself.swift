@@ -42,9 +42,10 @@ nonisolated enum AboutItself {
     }
 
     static func asks(_ message: String) -> Bool {
+        guard message.utf16.count <= 120 else { return false }
         let words = message.lowercased()
             .replacingOccurrences(of: "[’']", with: "", options: .regularExpression)
-            .replacingOccurrences(of: "[^a-z0-9]+", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "[^\\p{L}\\p{M}\\p{N}]+", with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespaces)
         return words.range(of: pattern, options: .regularExpression) != nil
     }

@@ -110,15 +110,22 @@ nonisolated enum CustomModelInspector {
         let tokenizerConfig = try? await small(hub, repo, manifest, "tokenizer_config.json")
         var entry = try entry(repo: repo, config: config, tokenizerConfig: tokenizerConfig ?? nil, manifest: manifest)
         // Read when a picture is sent, long after this screen.
-        for path in ["preprocessor_config.json", "processor_config.json"] {
+        var pictures: [String: Any] = [:]
+        for path in ["processor_config.json", "preprocessor_config.json"] {
             guard manifest.files.contains(where: { $0.path == path }) else { continue }
             // Read the way the loader reads it. One that cannot be checked is refused.
             guard let data = try await small(hub, repo, manifest, path), let settings = try? JSONSerialization.jsonObject(with: data, options: .json5Allowed) else {
                 throw CustomModelError.unreadableConfig
             }
             try checkDivisors(settings)
+            // Where both say something, the loader reads the second.
+            pictures.merge(settings as? [String: Any] ?? [:]) { $1 }
         }
         let type = modelType(in: config) ?? "unknown"
+        if ["idefics3", "smolvlm"].contains(type) {
+            guard let model = try JSONSerialization.jsonObject(with: config) as? [String: Any],
+                  SmallVisionProcessor.fits(model: model, settings: pictures) else { throw CustomModelError.unsupportedType(type) }
+        }
         if entry.kind == .vision {
             guard await VLMTypeRegistry.shared.contains(type) else { throw CustomModelError.unsupportedType(type) }
         } else if !(await LLMTypeRegistry.shared.contains(type)) {
