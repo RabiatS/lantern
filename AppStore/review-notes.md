@@ -48,6 +48,12 @@ only other network use is the system fetching Apple's speech model, if it is
 missing, the first time someone speaks. Lantern does not run in the iOS Simulator because
 the inference library needs a physical GPU; please review on a device.
 
+Why the app reads the device's heat and free storage: running a model works the
+chip hard, so the app reads the system's heat level to write more slowly as the
+device warms, and shows it under "This iPhone". It checks free storage before a
+model download, to make sure it fits, and shows that too. Neither reading leaves
+the device.
+
 The app collects no data, has no analytics and no tracking SDKs. Chats are
 stored on the device for seven days and then deleted.
 
