@@ -36,7 +36,7 @@ label will read "Data Not Collected".
 
 `Lantern/PrivacyInfo.xcprivacy` declares: no tracking, no tracking domains,
 no collected data types, and three required-reason APIs with their reasons
-(UserDefaults CA92.1, file timestamps C617.1, disk space E4A2.1).
+(UserDefaults CA92.1, file timestamps C617.1, disk space E174.1 and 85F4.1).
 
 ## Privacy policy URL
 
