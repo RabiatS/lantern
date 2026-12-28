@@ -10,8 +10,9 @@ Everything App Store Connect asks for, ready to paste.
 | `privacy-answers.md` | App Privacy answers: data not collected, and why that is true |
 | `age-rating.md` | Questionnaire answers and the reasoning for 18+ |
 | `featuring.md` | Editorial pitch |
-| `screenshots/` | iPhone 1320 by 2868 and 1206 by 2622, iPad 2064 by 2752, Mac 2880 by 1800 |
-| `screenshots/make/` | How they are captured and composed |
+| `screenshots/` | iPhone 1320 by 2868, iPad 2064 by 2752, Mac 2880 by 1800 |
+| `previews/` | The 25 second videos, iPhone 886 by 1920 and iPad 1200 by 1600. Kept out of git for size |
+| `make/` | How the pictures and videos are made |
 
 Support and privacy pages are hosted from the public `lantern-site` repository
 at https://rabiats.github.io/lantern-site/.

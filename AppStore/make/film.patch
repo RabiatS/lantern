@@ -1,0 +1,98 @@
+diff --git a/Lantern/Core/AppState.swift b/Lantern/Core/AppState.swift
+index e1dc05c..b9d859c 100644
+--- a/Lantern/Core/AppState.swift
++++ b/Lantern/Core/AppState.swift
+@@ -326,6 +326,8 @@ final class AppState {
+             persona = .roadside
+         case "helper":
+             persona = .outdoors
++        case "rainbow": current = Self.film(Self.rainbow); history = [current] + Self.previewHistory
++        case "haiku": current = Self.film(Self.haiku); history = [current] + Self.previewHistory
+         case "packing":
+             current = Self.previewPacking
+             persona = .dayOut
+@@ -357,6 +359,28 @@ final class AppState {
+                                                 available: 6_100_000_000, thermalState: LaunchArguments.has("hot") ? .serious : .nominal))
+     }
+ 
++    /// Replies Llama 3.2 1B wrote in the app on 27 Dec 2026, as they came.
++    static let rainbow = ("Explain a rainbow to a five year old", "\"Hey little one, do you know what a rainbow is? It's like a big smile in the sky! When the sun shines, it makes a beautiful, colorful picture in the sky. The colors are red, orange, yellow, green, blue, and purple. They're like a big smiley face in the sky! It's so pretty! \u{1F308}\"")
++    static let haiku = ("Write a haiku about a lantern at night", "Flickering light gleams\nMoonlight dances on its face\nShadows softly fall")
++    private static func film(_ turn: (String, String)) -> Conversation {
++        var chat = Conversation(modelId: ModelCatalog.llama3_2_1B.id, messages: [ChatMessage(role: .user, text: turn.0), ChatMessage(role: .assistant, text: turn.1)])
++        chat.refreshTitle()
++        return chat
++    }
++    /// Plays a real reply back at the pace replies are held to, 40 tokens a second.
++    func filmWrite(_ text: String) async {
++        try? await Task.sleep(for: .milliseconds(380))
++        var shown = ""
++        let words = text.split(separator: " ", omittingEmptySubsequences: false)
++        for (i, word) in words.enumerated() {
++            shown += (i == 0 ? "" : " ") + word
++            seedPreviewWriting(shown)
++            live = LiveStats(tokens: i, elapsed: 1, tokensPerSecond: 39.6, memory: MemorySnapshot(mlxActive: 760_000_000, mlxCache: 0, mlxPeak: 790_000_000, available: 6_100_000_000, thermalState: .nominal))
++            try? await Task.sleep(for: .milliseconds(30))
++        }
++        seedPreviewFinish()
++    }
++
+     /// Ask, write and finish without a model, for the layout tests. The steps
+     /// change the same state in the same order as `send`.
+     func seedPreviewAsk(_ question: String) {
+diff --git a/Lantern/Features/Chat/ChatView.swift b/Lantern/Features/Chat/ChatView.swift
+index 6e064c9..91406e9 100644
+--- a/Lantern/Features/Chat/ChatView.swift
++++ b/Lantern/Features/Chat/ChatView.swift
+@@ -7,6 +7,7 @@ struct ChatView: View {
+     @FocusState private var composing: Bool
+     @State private var path: [Place]
+     @State private var showHelpers: Bool
++    @State private var showShare = false
+     @State private var keyboard = KeyboardObserver()
+ 
+     init(path: [Place] = [], showHelpers: Bool = false) {
+@@ -56,6 +57,27 @@ struct ChatView: View {
+             .places()
+         }
+         .tint(Theme.ink)
++        .task {
++            guard let film = LaunchArguments.value(for: "film") else { return }
++            func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
++            switch film {
++            case "ask":
++                await wait(4)
++                let ask = AppState.rainbow.0
++                for i in 1...ask.count { draft = String(ask.prefix(i)); await wait(0.035) }
++                await wait(0.35)
++                draft = ""
++                app.seedPreviewAsk(ask)
++                await app.filmWrite(AppState.rainbow.1)
++            case "helpers": await wait(3); showHelpers = true
++            case "device": await wait(3); path.append(.device)
++            case "chats": await wait(3); path.append(.chats)
++            case "share": await wait(3); showShare = true
++            default: break
++            }
++        }
++        .sheet(isPresented: $showShare) { ShareAnswerView(answer: SharedAnswer(question: AppState.haiku.0, answer: AppState.haiku.1, guide: nil)) }
++        .onAppear { if LaunchArguments.value(for: "screen") == "share" { showShare = true } }
+         .sheet(isPresented: $showHelpers) {
+             HelpersView { app.newConversation(with: $0) }
+         }
+diff --git a/Lantern/Features/Chat/StepView.swift b/Lantern/Features/Chat/StepView.swift
+index 736b731..f600dff 100644
+--- a/Lantern/Features/Chat/StepView.swift
++++ b/Lantern/Features/Chat/StepView.swift
+@@ -50,6 +50,11 @@ struct StepView: View {
+         }
+         .sensoryFeedback(.selection, trigger: index)
+         .onAppear { app.speaker.stop() }
++        .task {
++            guard LaunchArguments.value(for: "film") == "steps" else { return }
++            try? await Task.sleep(for: .seconds(4))
++            for next in 1...3 { move(to: next); try? await Task.sleep(for: .seconds(1.5)) }
++        }
+         .onDisappear { app.speaker.stop() }
+         .onChange(of: index) { if speaks { speak() } }
+         .onChange(of: scenePhase) { if scenePhase == .background { app.speaker.stop() } }
