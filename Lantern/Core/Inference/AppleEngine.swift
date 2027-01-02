@@ -115,6 +115,26 @@ actor AppleEngine: GenerationBackend {
         return summary.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// The newest messages that leave room in Apple's window for a question and
+    /// its answer. Given more, it refuses, and would for the rest of the chat.
+    static func recent(_ history: [ChatMessage], besides instructions: String, room: Int = 1_800) -> [ChatMessage] {
+        // A word is about four letters a token in English, and one each in Japanese.
+        func cost(_ text: String) -> Int { text.unicodeScalars.reduce(0) { $0 + ($1.isASCII ? 1 : 3) } / 3 + 8 }
+        var left = room - cost(instructions)
+        let kept = history.reversed().prefix { message in
+            left -= cost(message.text)
+            return left >= 0
+        }
+        let whole = Array(kept.reversed().drop { $0.role == .assistant })
+        guard whole.isEmpty, let asked = history.lastIndex(where: { $0.role == .user }) else { return whole }
+        // One exchange too long by itself: its question's start and its answer's end.
+        return history[asked...].prefix(2).map { message in
+            var short = message
+            short.text = String(message.role == .user ? message.text.prefix(900) : message.text.suffix(1_800))
+            return short
+        }
+    }
+
     #if canImport(FoundationModels)
     @available(iOS 26, macOS 26, *)
     private func currentSession() -> LanguageModelSession {
@@ -125,7 +145,7 @@ actor AppleEngine: GenerationBackend {
                 segments: [.text(Transcript.TextSegment(content: instructions))],
                 toolDefinitions: [])))
         }
-        for message in history {
+        for message in Self.recent(history, besides: instructions ?? "") {
             switch message.role {
             case .user:
                 entries.append(.prompt(Transcript.Prompt(segments: [.text(Transcript.TextSegment(content: message.text))])))

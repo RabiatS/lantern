@@ -9,8 +9,27 @@ import Tokenizers
 /// macros expand to, without the macro build.
 nonisolated struct TransformersTokenizerLoader: TokenizerLoader {
     let pacer: Pacer
+    /// Added by the person, so not one that was tried before it was offered.
+    var isAdded = false
+
+    /// The library ends the app on a kind it does not know, rather than throw.
+    private static let knownDecoders: Set<String> = ["Sequence", "WordPiece", "ByteLevel", "Replace", "ByteFallback", "Fuse", "Strip", "Metaspace"]
+
+    static func canDecode(_ tokenizer: Data) -> Bool {
+        guard let root = try? JSONSerialization.jsonObject(with: tokenizer) as? [String: Any] else { return false }
+        func isKnown(_ value: Any?) -> Bool {
+            guard let decoder = value as? [String: Any], let type = decoder["type"] as? String else { return true }
+            guard knownDecoders.contains(type), type != "WordPiece" || decoder["prefix"] is String else { return false }
+            if type == "Strip", !(decoder["content"] is String && decoder["start"] is NSNumber && decoder["stop"] is NSNumber) { return false }
+            return (decoder["decoders"] as? [Any])?.allSatisfy(isKnown) ?? (type != "Sequence")
+        }
+        return isKnown(root["decoder"])
+    }
 
     func load(from directory: URL) async throws -> any MLXLMCommon.Tokenizer {
+        if isAdded, let file = try? Data(contentsOf: directory.appending(path: "tokenizer.json")), !Self.canDecode(file) {
+            throw CustomModelError.unreadableTokenizer
+        }
         let upstream = try await Tokenizers.AutoTokenizer.from(modelFolder: directory)
         return TokenizerBridge(upstream, pacer: pacer)
     }

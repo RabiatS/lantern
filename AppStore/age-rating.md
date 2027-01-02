@@ -13,7 +13,7 @@ given the oldest rating for this reason, and a lower rating invites a rejection.
 | Profanity or crude humor | Infrequent/Mild |
 | Mature/suggestive themes | Infrequent/Mild |
 | Horror/fear themes | None |
-| Medical/treatment information | Infrequent/Mild (the first aid guide) |
+| Medical/treatment information | None by design. Infrequent/Mild is the honest answer, because a model can write about health |
 | Alcohol, tobacco, or drug use or references | None |
 | Simulated gambling | None |
 | Sexual content or nudity | None |

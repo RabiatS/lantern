@@ -13,7 +13,6 @@ struct ModelsList: View {
                 .padding(.bottom, Theme.Space.m)
                 .accessibilityAddTraits(.isHeader)
             ForEach(ModelCatalog.builtIn + app.customModels) { ModelRow(entry: $0) }
-            PictureModelRow()
             if app.showsAdvanced {
                 NavigationLink(value: Place.addModel) {
                     ModelRowBody(title: "Add a model", detail: "From Hugging Face, by name") {
@@ -131,40 +130,3 @@ struct FillRing: View {
     }
 }
 
-private struct PictureModelRow: View {
-    @Environment(AppState.self) private var app
-
-    var body: some View {
-        let verdict = PictureModel.verdict(report: app.device)
-        HStack(spacing: 0) {
-            NavigationLink(value: Place.pictures) {
-                ModelRowBody(title: "Draws pictures", detail: detail(verdict)) { EmptyView() }
-            }
-            .buttonStyle(RowButtonStyle())
-            control(verdict)
-                .frame(maxHeight: .infinity, alignment: .center)
-                .overlay(alignment: .top) { Hairline() }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func detail(_ verdict: Verdict) -> String {
-        let base = "\(PictureModel.displayName), \(PictureModel.totalBytes.byteText)"
-        return verdict == .go ? base : "\(base). \(verdict.words)"
-    }
-
-    @ViewBuilder
-    private func control(_ verdict: Verdict) -> some View {
-        switch app.pictures.status {
-        case .installed:
-            Image(systemName: "checkmark").font(Theme.Face.text.weight(.bold)).foregroundStyle(Theme.muted)
-                .frame(width: 44, height: 44).accessibilityLabel("Downloaded")
-        case .notInstalled, .failed:
-            Button("Get") { app.getPictureModel() }
-                .buttonStyle(SmallButtonStyle())
-                .disabled(!verdict.allowsDownload)
-        default:
-            FillRing(part: app.pictures.part) { app.pictures.cancel() }
-        }
-    }
-}

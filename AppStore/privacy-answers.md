@@ -17,7 +17,7 @@ label will read "Data Not Collected".
 - No analytics, crash reporting, advertising or tracking SDKs
   of any kind. Lantern is built with open source libraries that run on the
   device; none of them sends anything.
-- Chats, photos and drawings are stored only on the device and deleted with
+- Chats and photos are stored only on the device and deleted with
   the chat or after seven days. They are never transmitted.
 - Speech is turned into text on the device by Apple's SpeechAnalyzer. Audio is
   never written to disk or transmitted.

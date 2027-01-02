@@ -14,7 +14,7 @@ How to try it:
    under a second on a recent iPhone.
 3. Turn on airplane mode and send another message. Nothing changes: no
    network is used after the download.
-4. The first screen lists helpers. First aid, Roadside and Outdoors answer from
+4. The first screen lists helpers. Roadside and Outdoors answer from
    guides built into the app and show which passage they used under each reply.
    They also show a button that calls the emergency number for the device's
    region. It opens the phone's own call prompt; please do not complete the call.
@@ -28,8 +28,10 @@ Optional features that need a larger download:
   "Sees photos" (Qwen2-VL 2B), then use the plus button beside the text box.
 - Natural voices: under Settings, Reading voice, 315 MB. Replies can then be read
   aloud on the device. Apple's built-in voices work without a download.
-- Drawing: get "Draws pictures" (SD-Turbo) in the same list, type a description,
-  then choose "Draw a picture" from the plus button. This needs an iPhone with 6 GB of memory or more.
+
+Reporting and contact: hold any answer and choose the
+report option to email it to the developer. Settings has the privacy policy,
+support page and contact address.
 
 Camera and photo library permissions are requested only when a photo
 is added, to attach a picture for the on-device model. Pictures never
@@ -41,7 +43,7 @@ box is tapped. Speech becomes text on the device through SpeechAnalyzer
 used, so there is no speech recognition permission.
 
 The models are open weights published by their authors (Meta, Alibaba,
-Microsoft, HuggingFace, Stability AI) and converted for Apple silicon by the
+Microsoft, HuggingFace) and converted for Apple silicon by the
 MLX community. The app downloads them from huggingface.co over HTTPS. The
 optional natural voices (Settings, Reading voice) come from there too. The
 only other network use is the system fetching Apple's speech model, if it is
@@ -53,6 +55,11 @@ chip hard, so the app reads the system's heat level to write more slowly as the
 device warms, and shows it under "This iPhone". It checks free storage before a
 model download, to make sure it fits, and shows that too. Neither reading leaves
 the device.
+
+The app gives no first aid or medical advice. When a message looks like someone
+is hurt or in danger, the app itself answers with the emergency number and the
+model is not used. To see it, type "My dad has chest pain". Allergies and calls
+for help are not translated either.
 
 The app collects no data, has no analytics and no tracking SDKs. Chats are
 stored on the device for seven days and then deleted.

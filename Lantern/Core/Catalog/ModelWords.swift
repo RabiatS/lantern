@@ -18,7 +18,7 @@ nonisolated extension ModelEntry {
 
     var jobSummary: String {
         switch id {
-        case ModelCatalog.llama3_2_1B.id: "Quick answers, short lists, first aid"
+        case ModelCatalog.llama3_2_1B.id: "Quick answers, short lists"
         case ModelCatalog.qwen2_5_1_5B.id: "As quick, and better at sums and code"
         case ModelCatalog.llama3_2_3B.id: "Slower, better at tricky questions"
         case ModelCatalog.phi3_5Mini.id: "Good at problems with several steps"

@@ -18,9 +18,8 @@ nonisolated struct ChatMessage: Identifiable, Codable, Equatable, Sendable {
     var sources: [String]?
     /// File name of a picture attached to a user message, inside the image store.
     var imageName: String?
-    /// Set when the reply came from the phrases built into the app. Empty when
-    /// there was no phrase and the reply says so.
-    var phrases: [PhraseLine]?
+    /// Set when the app answered instead of a model, because someone may be hurt.
+    var callsForHelp: Bool?
 
     init(id: UUID = UUID(), role: Role, text: String, createdAt: Date = Date(), stats: GenerationStats? = nil, sources: [String]? = nil, imageName: String? = nil) {
         self.id = id
@@ -52,6 +51,26 @@ nonisolated struct Conversation: Identifiable, Codable, Equatable, Sendable {
         self.messages = messages
         self.createdAt = createdAt
         self.updatedAt = createdAt
+    }
+
+    /// A helper that is gone must not take the chat with it.
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        title = try values.decode(String.self, forKey: .title)
+        modelId = try values.decode(String.self, forKey: .modelId)
+        messages = try values.decode([ChatMessage].self, forKey: .messages)
+        createdAt = try values.decode(Date.self, forKey: .createdAt)
+        updatedAt = try values.decode(Date.self, forKey: .updatedAt)
+        let helper = (try? values.decodeIfPresent(String.self, forKey: .persona)).flatMap { $0 }
+        persona = helper.flatMap(Persona.init)
+        // Its steps were never checked by anyone trained, so they do not stay.
+        if helper == "firstAid" {
+            for index in messages.indices where messages[index].role == .assistant {
+                messages[index].text = "First aid is no longer part of Lantern, so this answer was removed."
+                messages[index].sources = nil
+            }
+        }
     }
 
     /// The first user line, trimmed, becomes the title once there is one.

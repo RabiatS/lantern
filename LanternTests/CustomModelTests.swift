@@ -55,4 +55,56 @@ struct CustomModelTests {
             try CustomModelInspector.entry(repo: "a/big", config: big, tokenizerConfig: nil, manifest: manifest(weights: 40_000_000_000))
         }
     }
+
+    private func entry(_ config: [String: Any]) throws -> ModelEntry {
+        try CustomModelInspector.entry(repo: "a/b", config: json(config), tokenizerConfig: nil, manifest: manifest(weights: 500_000_000))
+    }
+
+    @Test func configsThatWouldCloseTheAppAreRefused() throws {
+        let good: [String: Any] = ["model_type": "llama", "num_hidden_layers": 2, "num_attention_heads": 4, "hidden_size": 512, "quantization": ["bits": 4]]
+        _ = try entry(good.merging(["layer_types": ["a", "b"], "rope_scaling": ["factor": 8.0]]) { $1 })
+        let bad: [[String: Any]] = [
+            ["layer_types": ["full_attention"]], ["rope_scaling": ["factor": "eight"]], ["num_experts": -1],
+            ["model_type": "openelm", "num_transformer_layers": 36], ["text_config": ["num_attention_heads": 4]],
+        ]
+        for change in bad {
+            #expect(throws: CustomModelError.self, "\(change)") { try entry(good.merging(change) { $1 }) }
+        }
+        for picture in [["image_mean": [Double]()], ["image_std": [0.5]], ["min_pixels": 0]] as [[String: Any]] {
+            #expect(throws: CustomModelError.self) { try CustomModelInspector.checkDivisors(picture) }
+        }
+        try CustomModelInspector.checkDivisors(["image_mean": [0.5, 0.5, 0.5], "min_pixels": 3136])
+    }
+
+    @Test func aTokenizerTheLibraryCannotReadIsRefused() throws {
+        #expect(TransformersTokenizerLoader.canDecode(try json(["decoder": ["type": "ByteLevel"]])))
+        #expect(TransformersTokenizerLoader.canDecode(try json(["decoder": ["type": "Sequence", "decoders": [["type": "Fuse"]]]])))
+        #expect(!TransformersTokenizerLoader.canDecode(try json(["decoder": ["type": "CTC"]])))
+        #expect(!TransformersTokenizerLoader.canDecode(try json(["decoder": ["type": "Sequence", "decoders": [["type": "CTC"]]]])))
+    }
+
+    @Test func weightsMustBeAsLargeAsTheySay() throws {
+        func tensor(_ shape: [Int], _ from: Int, _ to: Int) -> [String: Any] { ["dtype": "F16", "shape": shape, "data_offsets": [from, to]] }
+        try WeightsHeader.check(header: json(["a": tensor([2, 4], 0, 16), "b": tensor([4], 16, 24), "__metadata__": ["format": "mlx"]]), dataSize: 24)
+        for bad in [["a": tensor([2, 4], 0, 16), "b": tensor([2, 4], 0, 16)], ["a": tensor([200, 4], 0, 16)], ["a": tensor([2, 4], 16, 32)], ["a": tensor([Int.max, 4], 0, 16)]] {
+            #expect(throws: ModelStoreError.self) { try WeightsHeader.check(header: json(bad), dataSize: 24) }
+        }
+        let twice = Data(#"{"a":{"dtype":"F16","shape":[9000,4],"shape":[2,4],"data_offsets":[0,16]}}"#.utf8)
+        #expect(throws: ModelStoreError.self) { try WeightsHeader.check(header: twice, dataSize: 24) }
+    }
+
+    @Test func twoSpellingsOfOneFileAreRefused() throws {
+        let tree = try json([["type": "file", "path": "Config.json", "size": 5], ["type": "file", "path": "config.json", "size": 5]])
+        #expect(throws: HubError.self) { try HuggingFaceHub.parseTree(tree) }
+    }
+
+    @Test func aLongChatIsCutToFitApplesModel() {
+        let chat = (0 ..< 40).flatMap { [ChatMessage(role: .user, text: "Question \($0)"), ChatMessage(role: .assistant, text: String(repeating: "word ", count: 120))] }
+        let kept = AppleEngine.recent(chat, besides: "Be brief.")
+        #expect(kept.count < chat.count && kept.count > 4)
+        #expect(kept.first?.role == .user && kept.last?.text == chat.last?.text)
+        #expect(AppleEngine.recent(Array(chat.prefix(4)), besides: "").count == 4)
+        let long = [ChatMessage(role: .user, text: "Write a story"), ChatMessage(role: .assistant, text: String(repeating: "word ", count: 3000))]
+        #expect(AppleEngine.recent(long, besides: "").count == 2)
+    }
 }

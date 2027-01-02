@@ -1,7 +1,7 @@
 import Foundation
 
-/// Things to tap after a reply, so a person with cold hands or a bleeding
-/// friend does not have to type. Written here instead of by the model: they
+/// Things to tap after a reply, so a person with cold hands does not have
+/// to type. Written here instead of by the model: they
 /// appear at once, cost no battery, and can never be strange.
 nonisolated enum FollowUps {
     static func after(_ reply: String, persona: Persona) -> [String] {
@@ -11,7 +11,6 @@ nonisolated enum FollowUps {
         // Nothing to explain or add to after "Hello."
         if persona == .general, text.split(whereSeparator: \.isWhitespace).count < 6 { return [] }
         switch persona {
-        case .firstAid: return ["It is getting worse", "What should I watch for?"]
         case .roadside: return ["That did not work", "Is it safe to drive?"]
         case .outdoors: return ["That did not work", "How do I signal for help?"]
         case .travel: return ["Say it more politely", "What might they say back?"]

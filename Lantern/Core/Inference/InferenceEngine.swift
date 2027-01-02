@@ -160,7 +160,7 @@ actor InferenceEngine {
                 stopStrings: nil,
                 eosTokenIds: [],
                 toolCallFormat: nil)
-            let loader = TransformersTokenizerLoader(pacer: pacer)
+            let loader = TransformersTokenizerLoader(pacer: pacer, isAdded: CustomModels.isCustom(entry))
             if entry.kind == .vision { await SmallVisionProcessor.register() }
             // A broken file becomes an error to read, not the end of the app.
             let context: ModelContext = try await withError {

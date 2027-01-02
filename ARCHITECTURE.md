@@ -140,13 +140,13 @@ benchmark. Generation parameters come from the tier: the KV window is 2048,
 4096 or 8192 tokens through `maxKVSize`, which makes MLX use a rotating cache
 so a long chat cannot grow without bound.
 
-**GuideLibrary** grounds the safety helpers (`Persona` in the code). Three written guides ship in
-the app bundle (first aid, roadside, outdoors), split into passages at their
+**GuideLibrary** grounds the safety helpers (`Persona` in the code). Two written guides ship in
+the app bundle (roadside, outdoors), split into passages at their
 headings. On every send from one of those helpers the question is scored
 against the passages with BM25 over stemmed words, heading words counted three
 times, plus Apple's on-device sentence embedding from the NaturalLanguage
 framework for meaning when the words differ. `GuideWords` adds the everyday words people
-use for each page, and "not breathing" counts as a word of its own. When a
+use for each page. When a
 page clearly matches it is shown as the reply, without the model. For later
 questions the best passage goes into the prompt already numbered;
 up to three are listed under the reply. `GuideLookupTests` holds the questions
@@ -179,18 +179,6 @@ bounds their token cost. `ImageStore` keeps the JPEG next to the conversation
 at 1024 pixels and purges it with the chat. Tokens per image vary by model:
 Qwen2-VL uses 14 pixel patches merged two by two, so a 512 by 512 picture is
 about 330 tokens; SmolVLM pixel-shuffles by four for a similar count.
-
-**PictureMaker** draws with SD-Turbo through Apple's MLX Stable Diffusion
-library. Two tricks make it fit. First, the library resolves weights by the
-SD 2.1 base preset's repository id and file names, and SD-Turbo shares that
-architecture, so Lantern downloads Stability's open SD-Turbo half-precision
-files (verified by checksum like everything else) and stores them under the
-base preset's names in a Hub-shaped directory the library can read. Second,
-on 6 GB phones the loader quantises the UNet to 4 bits and the maker discards
-the networks after each picture; on 8 GB and up it keeps them. The chat model
-is unloaded before drawing starts, because the two do not fit together. Four
-steps, no classifier-free guidance, 64 by 64 latents, which is what the turbo
-model was trained for.
 
 **AppleEngine** wraps the Foundation Models framework behind the same
 `GenerationEvent` stream as the MLX engine. A session is rebuilt from the

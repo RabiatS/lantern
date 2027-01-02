@@ -93,6 +93,7 @@ nonisolated struct HuggingFaceHub: Sendable {
     static func parseTree(_ data: Data) throws -> [RemoteFile] {
         let entries = try JSONDecoder().decode([TreeEntry].self, from: data)
         guard entries.count <= 2_000 else { throw HubError.badResponse }
+        var seen: Set<String> = []
         return try entries.compactMap { entry in
             guard entry.type == "file" else { return nil }
             let ext = (entry.path as NSString).pathExtension.lowercased()
@@ -106,6 +107,10 @@ nonisolated struct HuggingFaceHub: Sendable {
                 if entry.path.hasPrefix("/") || entry.path.contains("..") { throw HubError.badResponse }
                 return nil
             }
+            // Mac disks ignore case, so Config.json and config.json are one file
+            // there, and the one that was checked may not be the one that loads.
+            guard entry.path.utf8.allSatisfy({ $0 < 128 }) else { return nil }
+            guard seen.insert(entry.path.lowercased()).inserted else { throw HubError.badResponse }
             return RemoteFile(path: entry.path, size: size, sha256: entry.lfs?.oid)
         }
     }

@@ -18,7 +18,7 @@ nonisolated enum AboutItself {
         let start = "This is Lantern, an app that works on your \(device) with no internet. "
         switch writer {
         case .guides:
-            return start + "There is no AI model running here. The answers come from guides and phrases written into the app."
+            return start + "There is no AI model running here. The answers come from guides written into the app."
         case .apple:
             return start + "The answers are written by Apple's own model, the one behind Apple Intelligence."
         case .model(let entry):

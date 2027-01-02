@@ -9,13 +9,13 @@ struct ShareAnswerTests {
     @Test func textSaysWhereItCameFrom() {
         let shared = SharedAnswer(question: "Why?", answer: "**Because** it is.", guide: nil)
         #expect(shared.text.hasPrefix("“Why?”\n\nBecause it is.\n\nLantern. Written by AI"))
-        let guide = SharedAnswer(question: nil, answer: "1. Press hard.", guide: "First aid")
-        #expect(guide.text.hasSuffix("From the first aid guide in Lantern."))
+        let guide = SharedAnswer(question: nil, answer: "1. Pull over.", guide: "Roadside")
+        #expect(guide.text.hasSuffix("From the roadside guide in Lantern."))
     }
 
     @Test(arguments: [ColorScheme.light, .dark]) func theCardHoldsAWholeGuidePage(_ scheme: ColorScheme) throws {
-        let page = try #require(GuideLibrary().passages(in: .firstAid).max { $0.text.count < $1.text.count })
-        let shared = SharedAnswer(question: "What do I do?", answer: ReplyBlocks.numbered(fromGuide: page.text), guide: "First aid")
+        let page = try #require(GuideLibrary().passages(in: .outdoors).max { $0.text.count < $1.text.count })
+        let shared = SharedAnswer(question: "What do I do?", answer: ReplyBlocks.numbered(fromGuide: page.text), guide: "Outdoors")
         #expect(shared.fitsCard)
         let png = try #require(AnswerCard.picture(of: shared, scheme: scheme)).png
         let source = try #require(CGImageSourceCreateWithData(png as CFData, nil))

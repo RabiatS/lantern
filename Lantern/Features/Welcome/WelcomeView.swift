@@ -40,7 +40,7 @@ private struct Hello: View {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 Text("Light without signal.").titleStyle().accessibilityAddTraits(.isHeader)
                 Text(app.guidesOnly
-                    ? "First aid, roadside and outdoor guides that live on this \(Platform.product). They work with no internet, and what you ask stays here."
+                    ? "Roadside and outdoor guides that live on this \(Platform.product). They work with no internet, and what you ask stays here."
                     : "An AI that lives on this \(Platform.product). It works with no internet, and what you ask stays here.")
                     .font(Theme.Face.text)
                     .lineSpacing(3)

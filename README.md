@@ -64,23 +64,7 @@ to 1024 pixels for storage and 512 for the model, so a photo costs a few
 hundred tokens of context, and they are deleted with their chat. Point it at a
 menu abroad, a warning label, a breadboard, a trail sign.
 
-## Drawing pictures
-
-Lantern can draw, too. The model is Stability's SD-Turbo, a distilled Stable
-Diffusion 2.1 that makes a 512 pixel picture in four steps instead of fifty,
-run through Apple's MLX port of Stable Diffusion. Its repository is open, so
-the app can download it for anyone; the half-precision files are 2.6 GB. Type
-a description, then choose "Draw a picture from this text" from the camera
-button. The chat model steps aside while it runs. On 8 GB phones the networks
-stay loaded between pictures; on 6 GB phones the UNet is compressed to 4 bits
-and everything is unloaded after each picture, at about a minute each. Under
-6 GB it is not offered.
-
-Making video is not realistic on a phone yet and is out of scope.
-
-The Stable Diffusion code lives in `Packages/StableDiffusionKit`, a copy of
-Apple's library from mlx-swift-examples under its MIT licence, because the
-upstream manifest declares an iOS version MLX no longer supports.
+Making pictures and video is out of scope for now.
 
 ## Apple Intelligence
 
@@ -108,17 +92,23 @@ choice, made from the first screen. The code calls these personas. Beyond
 "Anything" they are the ones that matter with no
 signal: a curious mind for the question you would have searched, a day out
 helper for lists and errands, a homework tutor, roadside
-helper, first aid guide, outdoors and survival, travel
-phrasebook, a calm companion for waiting it out, field notes that turn a
+helper, outdoors and survival, travel
+phrases, a calm companion for waiting it out, field notes that turn a
 rambling note into a list, and an electronics tutor. Each prompt is under a
 hundred words, because a 1B model follows a short brief and every word is
-prefilled on every turn. In the three safety helpers the first answer is
+prefilled on every turn. In the two safety helpers the first answer is
 the matching page of a bundled guide (`Lantern/Guides`), word for word and
 before any model loads; the model answers what comes after, with that page in
-front of it. Each reply names the pages it came from, and a tap opens them. In those three the emergency number for the device's
+front of it. Each reply names the pages it came from, and a tap opens them. In those two the emergency number for the device's
 region sits above the reply, and "One step at a time" walks through the
 guide's own sentences, never the model's version of them: a 1B model asked to
-rewrite a page once turned "raise the limb if that does not hurt" around. The lines to tap after a reply are written in `FollowUps`, not generated.
+rewrite a page once turned a step around. The lines to tap after a reply are written in `FollowUps`, not generated.
+
+Lantern gives no first aid or medical advice. `Urgent` looks for messages about
+someone hurt or in danger, and the app answers with the emergency number before
+any model runs. It also takes a model's own first aid off the screen, and does
+not translate allergies or calls for help. It matches words, so it can miss an
+unusual way of saying something.
 
 ## The look
 
@@ -205,8 +195,7 @@ knowledge instead of guesses. The notes below grow as the project does.
 - Swift 6.2 concurrency shape that worked: an actor owns the model and its
   session, pure core types are `nonisolated`, heavy work is `@concurrent` so it
   leaves the main actor.
-- A 1B model's own memory of first aid is not something to hand a person in
-  trouble. Retrieval over a few pages of written guides, with BM25 plus Apple's
+- A 1B model's own memory is not something to hand a person stuck on a road. Retrieval over a few pages of written guides, with BM25 plus Apple's
   on-device sentence embedding, fixes that without any extra download, and the
   reply can say which passage it came from.
 - Serialise requests to the model; never refuse them. Every "busy" error in an
@@ -253,7 +242,7 @@ Lantern/
     Inference/    the engine actor: load, unload, stream, one-off generation
     Memory/       UIKit memory warnings and the kernel pressure source
     Benchmark/    quick and sustained runs, JSON and CSV output
-    Replies/      steps, follow-ups and emergency numbers, all plain functions
+    Replies/      steps, follow-ups and emergencies, all plain functions
     AppState      the coordinator the UI talks to
   Design/         colours, type, motion, the lantern and shared controls
   Features/       Welcome, Home, Chat, Device, History, Personas, Settings

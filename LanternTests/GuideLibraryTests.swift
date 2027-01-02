@@ -21,10 +21,10 @@ struct GuideLibraryTests {
     """
 
     @Test func chunksAtSecondLevelHeadingsAndDropsEmptyOnes() {
-        let passages = GuideLibrary.chunk(sample, guide: .firstAid)
+        let passages = GuideLibrary.chunk(sample, guide: .outdoors)
         #expect(passages.map(\.title) == ["Severe bleeding", "Burns and scalds", "Flat tyre"])
         #expect(passages[0].text == "Press hard on the wound. Do not lift the cloth to look.")
-        #expect(passages[0].id == "first-aid/Severe bleeding")
+        #expect(passages[0].id == "outdoors/Severe bleeding")
     }
 
     @Test func stemmingAndStopwords() {
@@ -34,28 +34,25 @@ struct GuideLibraryTests {
     }
 
     @Test func retrievalFindsTheRightPassageByWords() {
-        let library = GuideLibrary(passages: GuideLibrary.chunk(sample, guide: .firstAid))
-        let hits = library.retrieve("a deep cut that will not stop bleeding", in: .firstAid)
+        let library = GuideLibrary(passages: GuideLibrary.chunk(sample, guide: .outdoors))
+        let hits = library.retrieve("a deep cut that will not stop bleeding", in: .outdoors)
         #expect(hits.first?.passage.title == "Severe bleeding")
-        let tyre = library.retrieve("my tyre is flat, how do I change the wheel", in: .firstAid)
+        let tyre = library.retrieve("my tyre is flat, how do I change the wheel", in: .outdoors)
         #expect(tyre.first?.passage.title == "Flat tyre")
     }
 
     @Test func nothingRelevantReturnsNothing() {
-        let library = GuideLibrary(passages: GuideLibrary.chunk(sample, guide: .firstAid))
-        let hits = library.retrieve("recommend a good novel", in: .firstAid)
+        let library = GuideLibrary(passages: GuideLibrary.chunk(sample, guide: .outdoors))
+        let hits = library.retrieve("recommend a good novel", in: .outdoors)
         #expect(hits.allSatisfy { $0.score < 0.5 })
         #expect(library.retrieve("anything", in: .roadside).isEmpty)
     }
 
     @Test func bundledGuidesLoadAndAnswerTheSuggestedPrompts() {
         let library = GuideLibrary(bundle: .main)
-        #expect(library.passages(in: .firstAid).count >= 15)
         #expect(library.passages(in: .roadside).count >= 10)
         #expect(library.passages(in: .outdoors).count >= 10)
 
-        let bleeding = library.retrieve(Persona.firstAid.suggestedPrompt, in: .firstAid)
-        #expect(bleeding.first?.passage.title == "Severe bleeding")
         let car = library.retrieve(Persona.roadside.suggestedPrompt, in: .roadside)
         #expect(car.contains { $0.passage.title.hasPrefix("Car will not start") })
         let lost = library.retrieve(Persona.outdoors.suggestedPrompt, in: .outdoors)
@@ -77,7 +74,7 @@ struct GuideLibraryTests {
     }
 
     @Test func groundedPromptWrapsPassagesAndQuestion() {
-        let passage = Passage(guide: .firstAid, title: "Burns and scalds", text: "Cool under running water.")
+        let passage = Passage(guide: .outdoors, title: "Burns and scalds", text: "Cool under running water.")
         let prompt = GuideLibrary.groundedPrompt(question: "I burnt my hand", passages: [RetrievedPassage(passage: passage, score: 1)])
         #expect(prompt.contains("[Guide: Burns and scalds]"))
         #expect(prompt.contains("Question: I burnt my hand\nAnswer from the guide only"))

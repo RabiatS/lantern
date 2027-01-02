@@ -115,7 +115,7 @@ private struct TurnView: View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             ForEach(turn.messages) { message in
                 MessageRow(message: message)
-                if isFirst, message.id == turn.id, let reason = Emergency.reason(for: app.persona) {
+                if isFirst, message.id == turn.id, !turn.messages.contains(where: { $0.callsForHelp == true }), let reason = Emergency.reason(for: app.persona) {
                     EmergencyCard(reason: reason)
                 }
             }
@@ -178,7 +178,7 @@ private struct FollowUpRows: View {
     let persona: Persona
 
     var body: some View {
-        let lines = message.phrases.map(Phrasebook.followUps) ?? (app.guidesOnly ? [] : FollowUps.after(message.text, persona: persona))
+        let lines = (app.guidesOnly || message.callsForHelp != nil ? [] : FollowUps.after(message.text, persona: persona))
         if !lines.isEmpty {
             VStack(spacing: 0) {
                 ForEach(lines, id: \.self) { line in

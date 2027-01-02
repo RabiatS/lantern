@@ -23,7 +23,7 @@ struct PersonaTests {
     }
 
     @Test func safetyPersonasPointAtEmergencyServices() {
-        for persona in [Persona.roadside, .firstAid, .calm] {
+        for persona in [Persona.roadside, .calm] {
             #expect(persona.instructions.lowercased().contains("emergency services"), "\(persona.title)")
         }
     }
@@ -31,7 +31,6 @@ struct PersonaTests {
     @Test func rawValuesAreStableForUserDefaults() {
         #expect(Persona(rawValue: "general") == .general)
         #expect(Persona(rawValue: "electronicsTutor") == .electronicsTutor)
-        #expect(Persona(rawValue: "firstAid") == .firstAid)
         #expect(Persona.allCases.first == .general)
     }
 }

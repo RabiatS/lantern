@@ -15,6 +15,7 @@ nonisolated enum ModelStoreError: LocalizedError {
     case notEnoughDisk(needed: Int64, free: Int64)
     case sizeMismatch(String)
     case checksumMismatch(String)
+    case badWeights
     case notInstalled(String)
 
     var errorDescription: String? {
@@ -24,6 +25,7 @@ nonisolated enum ModelStoreError: LocalizedError {
             return String(format: "Needs %.1f GB free, %.1f GB available.", Double(needed) / gib, Double(free) / gib)
         case .sizeMismatch(let file): return "\(file) arrived with the wrong size."
         case .checksumMismatch(let file): return "\(file) failed its checksum."
+        case .badWeights: return "The model's weights do not match what the file says they are, so Lantern will not load it."
         case .notInstalled(let id): return "\(id) is not downloaded."
         }
     }
@@ -201,6 +203,7 @@ final class ModelStore {
         allowsCellular: Bool,
         report: @Sendable @escaping (Status) -> Void
     ) async throws -> InstalledModel {
+        if entry.revision == nil { throw CustomModelError.addAgain(entry.displayName) }
         let manifest = try await hub.manifest(for: entry.id, revision: entry.revision)
         if manifest.gated { throw HubError.gated(entry.id) }
 
@@ -221,13 +224,17 @@ final class ModelStore {
         var doneBytes = already.reduce(0) { $0 + $1.size }
         let total = manifest.totalBytes
 
+        // From here until the end it is part one version, part another, so it
+        // must not pass for either.
+        if !remaining.isEmpty { try? fm.removeItem(at: directory.appending(path: "install.json")) }
+
         for file in remaining {
             try Task.checkCancellation()
             let destination = directory.appending(path: file.path)
             guard HuggingFaceHub.isInside(file.path) else { throw HubError.badResponse }
             try fm.createDirectory(
                 at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-            let resume = directory.appending(path: file.path + ".resume")
+            let resume = directory.appending(path: file.path + ".\(manifest.revision.prefix(12)).resume")
             let url = hub.downloadURL(repo: entry.id, revision: manifest.revision, path: file.path)
             let base = doneBytes
             report(.downloading(written: base, total: total, file: file.path))
@@ -249,6 +256,12 @@ final class ModelStore {
                 guard actual == expected else {
                     try? fm.removeItem(at: downloaded)
                     throw ModelStoreError.checksumMismatch(file.path)
+                }
+            }
+            if file.path.hasSuffix(".safetensors") {
+                do { try WeightsHeader.check(downloaded) } catch {
+                    try? fm.removeItem(at: downloaded)
+                    throw error
                 }
             }
             if fm.fileExists(atPath: destination.path) { try fm.removeItem(at: destination) }

@@ -4,13 +4,11 @@ import NaturalLanguage
 /// The vetted texts bundled with the app. One Markdown file each, split into
 /// passages at `##` headings.
 nonisolated enum Guide: String, CaseIterable, Codable, Sendable {
-    case firstAid = "first-aid"
     case roadside
     case outdoors
 
     var title: String {
         switch self {
-        case .firstAid: "First aid"
         case .roadside: "Roadside"
         case .outdoors: "Outdoors"
         }
@@ -35,7 +33,7 @@ nonisolated struct RetrievedPassage: Hashable, Sendable {
 /// written pages instead of a 1B model's memory.
 ///
 /// Two signals are combined. BM25 over stemmed words does the heavy lifting: a
-/// question about a "deep cut that will not stop bleeding" shares words with
+/// question about a "battery that will not start the car" shares words with
 /// the passage that answers it. Apple's on-device sentence embedding from the
 /// NaturalLanguage framework adds meaning when the words differ, and needs no
 /// download. If the embedding is unavailable, BM25 alone still works, which is
@@ -155,8 +153,47 @@ nonisolated final class GuideLibrary: Sendable {
                 scored.append(RetrievedPassage(passage: passages[index], score: score))
             }
         }
-        return Array(scored.sorted { $0.score > $1.score }.prefix(limit))
+        scored.sort { $0.score > $1.score }
+        return Array(scored.prefix(limit))
     }
+
+    /// The pages for a message in a chat. A short message that names a new
+    /// problem is looked up by itself: "The engine is overheating", after a
+    /// question about a tire, is not about the tire.
+    func lookUp(_ prompt: String, after earlier: some BidirectionalCollection<String>, in guide: Guide, limit: Int = 3) -> [RetrievedPassage] {
+        let query = Self.query(for: prompt, after: earlier)
+        guard query != prompt else { return retrieve(prompt, in: guide, limit: limit) }
+        let alone = retrieve(prompt, in: guide, limit: limit)
+        if let best = alone.first, best.score >= Self.clearMatch, names(best.passage, in: prompt) { return alone }
+        return retrieve(query, in: guide, limit: limit)
+    }
+
+    /// The page for a question when any guide could hold it. The guide that is
+    /// open wins a close call.
+    func lookUpEverywhere(_ question: String, open: Guide? = nil) -> RetrievedPassage? {
+        let found = Guide.allCases.compactMap { retrieve(question, in: $0, limit: 1).first }
+        guard let best = found.max(by: { $0.score < $1.score }) else { return nil }
+        func first(_ guide: Guide, within margin: Double) -> RetrievedPassage? {
+            found.first { $0.passage.guide == guide && $0.score >= Self.clearMatch && $0.score > best.score - margin && names($0.passage, in: question) }
+        }
+        // "I hit a nail" and "the battery is dead" are about the car.
+        if !Self.vehicle.isDisjoint(with: Self.terms(in: question)), let road = first(.roadside, within: 0.4) { return road }
+        return open.flatMap { first($0, within: 0.2) } ?? best
+    }
+
+    /// Whether a page is the answer by itself: a close match, and one of its own
+    /// words was said. "He can't move his arm" is not about crossing a river.
+    func answers(_ found: RetrievedPassage, to query: String) -> Bool {
+        found.score >= Self.clearMatch && names(found.passage, in: query)
+    }
+
+    /// Whether a message names the page's problem.
+    private func names(_ passage: Passage, in message: String) -> Bool {
+        let own = Set(Self.terms(in: passage.title) + Self.terms(in: GuideWords.words(for: passage)))
+        return Self.terms(in: message).contains(where: own.contains)
+    }
+
+    private static let vehicle = Set(terms(in: "car tire tyre engine brakes motorway freeway highway"))
 
     /// What to look up. "Yes" or "It is getting worse" says nothing on its own,
     /// so a short reply is looked up together with the last full question.
@@ -192,7 +229,7 @@ nonisolated final class GuideLibrary: Sendable {
         return lines.joined(separator: "\n")
     }
 
-    /// About what one telling word, like "choking", scores by itself.
+    /// About what one telling word, like "hydroplaning", scores by itself.
     static let confidentMatch = 4.0
 
     /// From here up, the page is shown as the answer.
@@ -245,8 +282,13 @@ nonisolated final class GuideLibrary: Sendable {
         "do", "does", "did", "not", "no", "so", "as", "by", "from", "up", "down", "out", "into",
         "what", "when", "where", "how", "why", "which", "who", "can", "could", "should", "would",
         "will", "just", "now", "then", "than", "there", "here", "have", "has", "had", "am", "get",
-        "make", "someone", "something", "person", "people", "friend", "keep", "think", "got", "getting", "going",
-        "coming", "need", "want", "know", "mean", "cannot", "off", "very",
+        "make", "someone", "something", "person", "people", "friend",
+        // Who it is, and how it was told.
+        "baby", "babys", "babies", "infant", "newborn", "toddler", "child", "children", "kid", "kids", "boy", "girl", "son", "daughter",
+        "say", "says", "said", "doctor", "old", "year", "years", "month", "months", "week", "weeks", "day", "days", "ago",
+        "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+         "keep", "think", "got", "getting", "going",
+        "coming", "too", "left", "need", "want", "know", "mean", "cannot", "off", "very",
     ]
 
     /// Lowercased words minus stopwords, lightly stemmed so "bleeding" meets
@@ -255,24 +297,13 @@ nonisolated final class GuideLibrary: Sendable {
         let words = text.lowercased()
             .replacingOccurrences(of: "\u{2019}", with: "'")
             .replacingOccurrences(of: "n't", with: " not")
-            // A stroke and heat stroke need opposite things done.
-            .replacing(/\b(heat|sun)[ -]stroke/) { "\($0.1)stroke" }
             .split { !$0.isLetter && !$0.isNumber }
             .map(String.init)
-        var terms = words.filter { $0.count > 1 && !stopwords.contains($0) && !asking.contains($0) }.map(stem)
-        // Whether someone is breathing decides between two opposite pages, so
-        // "not breathing" is a word of its own.
-        for (index, word) in words.enumerated() where word.hasPrefix("breath") {
-            if words[max(0, index - 2) ..< index].contains(where: ["not", "no", "stopped", "cannot", "without"].contains) {
-                terms.removeAll { $0 == stem(word) }
-                terms += ["notbreathing", "notbreathing"]
-            }
-        }
-        return terms
+        return words.filter { $0.count > 1 && !stopwords.contains($0) && !asking.contains($0) }.map(stem)
     }
 
-    /// Words of asking for care, not of what is wrong. "How do you treat a
-    /// burn?" is not about the one page that says "treat".
+    /// Words of asking for care, not of what is wrong. "How do I fix a
+    /// flat?" is not about the one page that says "fix".
     private static let asking: Set<String> = ["treat", "treated", "treating", "treatment", "cure", "fix", "handle", "deal", "first", "aid", "steps", "advice"]
 
     static func stem(_ word: String) -> String {

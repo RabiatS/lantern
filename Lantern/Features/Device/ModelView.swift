@@ -69,46 +69,6 @@ struct ModelView: View {
     }
 }
 
-/// The picture maker, on the same page as the others.
-struct PictureModelView: View {
-    @Environment(AppState.self) private var app
-    @State private var confirmDelete = false
-
-    var body: some View {
-        let verdict = PictureModel.verdict(report: app.device)
-        ModelPage(
-            title: "Draws pictures",
-            summary: "Turns a description into a small picture. Type it, then choose Draw a picture from the plus button. It is the heaviest thing in the app, so the words model steps aside while it works.",
-            verdict: verdict,
-            readings: [
-                ("Download", PictureModel.totalBytes.byteParts.number, PictureModel.totalBytes.byteParts.unit),
-                ("Picture", "512", "by 512"),
-            ],
-            facts: [("Name", PictureModel.displayName), ("Published as", PictureModel.repo)]
-        ) {
-            switch app.pictures.status {
-            case .installed:
-                Button("Delete from this \(Platform.product)") { confirmDelete = true }.buttonStyle(DangerTextStyle())
-            case .notInstalled, .failed:
-                if case .failed(let why) = app.pictures.status {
-                    Text(why).font(Theme.Face.note).foregroundStyle(Theme.danger)
-                }
-                Button("Download \(PictureModel.totalBytes.byteText)") { app.getPictureModel() }
-                    .buttonStyle(WideButtonStyle())
-                    .disabled(!verdict.allowsDownload)
-            default:
-                FillBar(part: app.pictures.part)
-                Button("Cancel") { app.pictures.cancel() }.buttonStyle(WideButtonStyle(quiet: true))
-            }
-        }
-        .confirmationDialog("Delete the picture model?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { try? app.pictures.remove() }
-        } message: {
-            Text("Frees \(PictureModel.totalBytes.byteText).")
-        }
-    }
-}
-
 private struct ModelPage<Actions: View>: View {
     let title: String
     let summary: String

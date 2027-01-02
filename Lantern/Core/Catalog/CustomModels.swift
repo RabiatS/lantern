@@ -50,6 +50,8 @@ nonisolated enum CustomModelError: LocalizedError {
     case tooManyParameters(Double)
     case closedTheApp(String)
     case unreadableConfig
+    case unreadableTokenizer
+    case addAgain(String)
     case notFound(String)
 
     var errorDescription: String? {
@@ -67,6 +69,8 @@ nonisolated enum CustomModelError: LocalizedError {
         case .closedTheApp(let name): "Lantern closed while using \(name) last time. It may be broken or too big for this \(Platform.device). Send again to give it another go, or pick another model under This \(Platform.product)."
         case .unreadableConfig:
             "The model's config.json could not be read."
+        case .unreadableTokenizer: "Lantern cannot read how this model splits up words, so it will not load it."
+        case .addAgain(let name): "\(name) was added before Lantern checked models this closely. Delete it, then add it again."
         case .notFound(let repo):
             "There is no public model called \(repo) on Hugging Face. Check the spelling; it may also be private."
         }
@@ -152,6 +156,8 @@ nonisolated enum CustomModelInspector {
         guard let root = try JSONSerialization.jsonObject(with: config) as? [String: Any] else {
             throw CustomModelError.unreadableConfig
         }
+        // Their loaders count layers and heads under other names than these checks do.
+        if let type = root["model_type"] as? String, ["openelm", "lille-130m"].contains(type) { throw CustomModelError.unsupportedType(type) }
         // Vision models keep the language model's shape under text_config.
         let inner = root["text_config"] as? [String: Any]
         let shape = try Shape(inner ?? root, else: root)
@@ -161,7 +167,10 @@ nonisolated enum CustomModelInspector {
         if let inner, root["num_hidden_layers"] != nil {
             if root["vision_config"] == nil {
                 for key in ["num_hidden_layers", "num_attention_heads", "num_key_value_heads", "head_dim", "hidden_size", "vocab_size"] {
-                    guard let value = inner[key] as? NSNumber else { continue }
+                    guard let value = inner[key] as? NSNumber else {
+                        if root[key] != nil { throw CustomModelError.unreadableConfig }
+                        continue
+                    }
                     if (root[key] as? NSNumber)?.intValue != value.intValue { throw CustomModelError.unreadableConfig }
                 }
             } else {
@@ -248,6 +257,7 @@ nonisolated enum CustomModelInspector {
 
     static func checkDivisors(_ value: Any, named name: String? = nil) throws {
         if let dictionary = value as? [String: Any] {
+            try checkLists(dictionary)
             // Everything inside "size" is a size, whatever it is called.
             let inSize = name.map { ["size", "max_image_size", "crop_size"].contains($0) } ?? false
             for (key, value) in dictionary { try checkDivisors(value, named: inSize ? "size" : key) }
@@ -269,6 +279,25 @@ nonisolated enum CustomModelInspector {
             for value in list { try checkDivisors(value, named: name) }
         } else if let name, divisors.contains(name), let number = value as? NSNumber {
             guard (0.000_001 ... 100_000_000).contains(number.doubleValue), name == "scale_factor" || number.doubleValue >= 1 else { throw CustomModelError.unreadableConfig }
+        }
+    }
+
+    /// Lists the loaders read by position, and numbers they take as they come.
+    private static func checkLists(_ dictionary: [String: Any]) throws {
+        if let kinds = dictionary["layer_types"] as? [Any], let layers = dictionary["num_hidden_layers"] as? NSNumber, kinds.count < layers.intValue {
+            throw CustomModelError.unreadableConfig
+        }
+        for key in ["rope_scaling", "rope_parameters"] {
+            if let factor = (dictionary[key] as? [String: Any])?["factor"], !(factor is NSNumber) { throw CustomModelError.unreadableConfig }
+        }
+        for key in ["image_mean", "image_std"] {
+            guard let value = dictionary[key], !(value is NSNull) else { continue }
+            guard let numbers = value as? [NSNumber], numbers.count == 3 else { throw CustomModelError.unreadableConfig }
+        }
+        for (key, value) in dictionary {
+            guard let number = value as? NSNumber else { continue }
+            if ["min_pixels", "max_pixels"].contains(key), number.doubleValue < 1 { throw CustomModelError.unreadableConfig }
+            if key.hasPrefix("num_") || key.hasSuffix("_layers"), number.doubleValue < 0 { throw CustomModelError.unreadableConfig }
         }
     }
 

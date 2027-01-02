@@ -6,8 +6,10 @@ import UniformTypeIdentifiers
 nonisolated struct SharedAnswer: Equatable {
     var question: String?
     let answer: String
-    /// The guide a reply was copied from, such as "First aid".
+    /// The guide a reply was copied from, such as "Roadside".
     let guide: String?
+    /// The app's own words, with no model involved.
+    var isFixed = false
 
     /// Longer than this and a card is a scroll, not a card.
     static let longestCard = 1_800
@@ -16,7 +18,8 @@ nonisolated struct SharedAnswer: Equatable {
 
     /// True, and the reason to pass it on.
     var origin: String {
-        guide.map { "From the \($0.lowercased()) guide in Lantern." }
+        if isFixed { return "Written into the app, not by AI." }
+        return guide.map { "From the \($0.lowercased()) guide in Lantern." }
             ?? "Written by AI on \(Platform.product == "iPad" ? "an iPad" : Platform.product == "Mac" ? "a Mac" : "an iPhone"), with no internet."
     }
 

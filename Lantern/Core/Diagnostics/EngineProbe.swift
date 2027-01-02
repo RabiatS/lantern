@@ -168,7 +168,7 @@ enum EngineProbe {
                     func state() -> String { let d = DeviceCapability.current(); return "heat=\(d.thermalState.rawValue) free=\(d.availableMemory >> 20) MB" }
                     log("probe: before \(state())")
                     let natural = NaturalSpeaker()
-                    let lines = SpokenReply.lines(of: ReplyBlocks.numbered(fromGuide: GuideLibrary().passages(in: .firstAid).map(\.text).joined(separator: "\n")))
+                    let lines = SpokenReply.lines(of: ReplyBlocks.numbered(fromGuide: GuideLibrary().passages(in: .outdoors).map(\.text).joined(separator: "\n")))
                     var heard = 0.0, worked = 0.0, slowest = 0.0
                     for (index, breath) in lines.prefix(28).flatMap({ SpokenReply.breaths(of: $0) }).enumerated() {
                         MLX.Memory.peakMemory = 0

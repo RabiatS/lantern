@@ -56,9 +56,7 @@ private struct MomentNote: View {
 
     var body: some View {
         Group {
-            if let progress = app.pictureProgress {
-                NoteCard(symbol: "paintbrush", title: progress, detail: "The words model steps aside until it is done.", action: "Stop") { app.stopDrawing() }
-            } else if let error = app.lastError {
+            if let error = app.lastError {
                 NoteCard(symbol: "exclamationmark.circle", tint: Theme.danger, title: "That did not work", detail: error)
             } else if app.pendingImage != nil, !app.canLook {
                 if app.usingApple {

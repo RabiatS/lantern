@@ -67,7 +67,7 @@ struct WritingTests {
 
 struct FollowUpTests {
     @Test func aYesOrNoQuestionGetsAnswersToTap() {
-        #expect(FollowUps.after("Keep pressing.\n\nIs the cloth soaking through?", persona: .firstAid).first == "Yes")
+        #expect(FollowUps.after("Pull over.\n\nIs there steam?", persona: .roadside).first == "Yes")
     }
 
     @Test func otherQuestionsDoNot() {
@@ -107,9 +107,9 @@ struct EmergencyTests {
 struct SavedHelperTests {
     @Test func chatsFromBeforeHelpersWereSavedStillOpen() throws {
         var chat = Conversation(modelId: "m")
-        chat.persona = .firstAid
+        chat.persona = .roadside
         var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(chat)) as? [String: Any])
-        #expect(json["persona"] as? String == "firstAid")
+        #expect(json["persona"] as? String == "roadside")
         json["persona"] = nil
         let old = try JSONDecoder().decode(Conversation.self, from: JSONSerialization.data(withJSONObject: json))
         #expect(old.persona == nil)

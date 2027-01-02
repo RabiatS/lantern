@@ -41,6 +41,12 @@ struct SettingsView: View {
                 Text("Each chat deletes itself \(ConversationStore.retentionDays) days after your last message.")
             }
             Section {
+                Link("Privacy policy", destination: Contact.privacy)
+                Link("Support", destination: Contact.support)
+                Link("Email the developer", destination: Contact.message)
+            }
+            .foregroundStyle(Theme.ink)
+            Section {
                 LabeledContent("Version", value: Self.version)
                 Link("Source on GitHub", destination: URL(string: "https://github.com/RabiatS/lantern")!)
                     .foregroundStyle(Theme.ink)

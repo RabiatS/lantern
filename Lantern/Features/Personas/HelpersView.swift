@@ -7,7 +7,7 @@ struct HelpersView: View {
     let pick: (Persona) -> Void
 
     private static let order: [Persona] = [
-        .firstAid, .roadside, .outdoors, .travel, .tutor, .curious, .dayOut, .calm, .fieldNotes, .electronicsTutor, .general,
+        .roadside, .outdoors, .travel, .tutor, .curious, .dayOut, .calm, .fieldNotes, .electronicsTutor, .general,
     ]
 
     var body: some View {

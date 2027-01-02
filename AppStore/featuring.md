@@ -27,8 +27,8 @@ and no more, using the phone's own numbers. Settings shows what staying on
 the phone has saved compared with a data centre.
 
 Lantern uses Apple's frameworks the way they were meant to be used: MLX for
-inference, Apple Intelligence as a second engine for comparison, Vision-class
-models for photos, and a Stable Diffusion port for drawing, all on device.
+inference, Apple Intelligence as a second engine for comparison, and
+vision models for photos, all on device.
 It is open source.
 
 ## Why now

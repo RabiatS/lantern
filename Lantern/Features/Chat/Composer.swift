@@ -190,7 +190,7 @@ struct Composer: View {
         #endif
     }
 
-    /// Take, choose or draw a picture. Each says what it is for.
+    /// Take or choose a photo. Each says what it is for.
     private var pictureMenu: some View {
         Menu {
             #if os(iOS)
@@ -208,18 +208,6 @@ struct Composer: View {
             #if os(macOS)
             Button { showFileImporter = true } label: { Label("Choose a file…", systemImage: "folder") }
             #endif
-            Button {
-                if app.canMakePictures {
-                    app.makePicture(draft)
-                    draft = ""
-                } else {
-                    showModels()
-                }
-            } label: {
-                Label("Draw a picture", systemImage: "paintbrush")
-                Text(app.canMakePictures ? "From the words you type" : "Needs a download first")
-            }
-            .disabled(app.canMakePictures && (app.isBusy || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 19, weight: .medium))

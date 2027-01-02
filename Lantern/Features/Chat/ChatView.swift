@@ -114,7 +114,7 @@ struct ChatView: View {
 
 /// Screens that open on top of the chat, or inside the Mac's Settings window.
 enum Place: Hashable {
-    case chats, device, settings, saved, how, about, addModel, speedTest, pictures, voice
+    case chats, device, settings, saved, how, about, addModel, speedTest, voice
     case model(ModelEntry)
 }
 
@@ -130,7 +130,6 @@ extension View {
             case .about: AboutYouView()
             case .addModel: AddModelView()
             case .speedTest: SpeedTestView()
-            case .pictures: PictureModelView()
             case .voice: VoiceView()
             case .model(let entry): ModelView(entry: entry)
             }

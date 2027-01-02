@@ -12,7 +12,7 @@ nonisolated enum Emergency {
     static let fallback = "112"
 
     private static let byRegion: [String: String] = [
-        "US": "911", "CA": "911", "MX": "911", "PR": "911", "GU": "911", "VI": "911", "PH": "911",
+        "US": "911", "CA": "911", "MX": "911", "PR": "911", "GU": "911", "VI": "911", "AS": "911", "MP": "911", "PH": "911",
         "GB": "999", "IE": "999", "HK": "999", "MY": "999",
         "AU": "000", "NZ": "111", "SG": "995",
         "JP": "119", "KR": "119", "CN": "120", "BR": "192",
@@ -26,11 +26,12 @@ nonisolated enum Emergency {
 
     static var url: URL { URL(string: "tel:\(number)")! }
 
+    static let anyReason = "if anyone is hurt or in danger"
+
     /// When to call, for the helpers where it matters. Nil for the others.
     static func reason(for persona: Persona) -> String? {
         switch persona {
-        case .firstAid: "if it is serious or getting worse"
-        case .roadside: "if anyone is hurt or in danger"
+        case .roadside: anyReason
         case .outdoors: "if anyone is hurt, lost or too cold"
         default: nil
         }

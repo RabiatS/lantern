@@ -33,11 +33,6 @@ final class AppState {
     let images: ImageStore
     /// The picture waiting in the composer, if any.
     var pendingImage: CGImage?
-    let pictures = BundleStore(PictureModel.bundle, root: .applicationSupportDirectory.appending(path: "PictureModel", directoryHint: .isDirectory))
-    let maker = PictureMaker()
-    /// "Step 2 of 4" while a picture is being drawn.
-    private(set) var pictureProgress: String?
-    private var drawing: Task<Void, Never>?
     private var compaction: Task<Void, Never>?
     /// About you changed while a reply was being written.
     private var profileIsStale = false
@@ -83,58 +78,12 @@ final class AppState {
     private(set) var isCompacting = false
 
     /// Anything that has the model's attention: a reply, a benchmark, a compaction.
-    var isBusy: Bool { isGenerating || benchmark != nil || isCompacting || drawing != nil }
+    var isBusy: Bool { isGenerating || benchmark != nil || isCompacting }
 
-    var canMakePictures: Bool { pictures.isInstalled && PictureModel.verdict(report: device).allowsDownload }
-
-    /// Draw a picture from the text and drop it into the chat as a reply.
-    func makePicture(_ text: String) {
-        let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty, !isBusy, canMakePictures else { return }
-        lastError = nil
-        current.messages.append(ChatMessage(role: .user, text: "Draw: \(prompt)"))
-        persist()
-        pictureProgress = "Loading the picture model"
-        let chat = current.id
-        let root = pictures.root
-        let tier = device.tier
-        drawing = Task {
-            defer {
-                drawing = nil
-                pictureProgress = nil
-            }
-            do {
-                // The chat model steps aside so the picture model has the memory.
-                await speaker.forgetNaturalVoice()
-                await engine.unload()
-                await syncEngineState()
-                for try await event in await maker.make(prompt: prompt, root: root, tier: tier) {
-                    switch event {
-                    case .step(let index, let total):
-                        pictureProgress = "Drawing, step \(index) of \(total)"
-                    case .decoding:
-                        pictureProgress = "Finishing the picture"
-                    case .done(let image, let seconds):
-                        // The chat it was for may be gone by now.
-                        guard !Task.isCancelled, current.id == chat else { return }
-                        let name = try images.save(image)
-                        current.messages.append(ChatMessage(
-                            role: .assistant,
-                            text: String(format: "Drawn on this \(Platform.device) in %.0f seconds.", seconds),
-                            imageName: name))
-                        persist()
-                    }
-                }
-            } catch is CancellationError {
-            } catch {
-                lastError = "The picture could not be drawn: \(error.localizedDescription)"
-            }
-        }
-    }
-
-    func getPictureModel() {
-        pictures.wifiOnly = store.wifiOnly
-        pictures.install()
+    /// Test builds could download a 2.6 GB model that drew pictures. Nothing in
+    /// the app uses or shows it any more, so it goes.
+    nonisolated static func removeDrawingModel(in support: URL = .applicationSupportDirectory) {
+        try? FileManager.default.removeItem(at: support.appending(path: "PictureModel", directoryHint: .isDirectory))
     }
 
     func getNaturalVoices() {
@@ -144,16 +93,12 @@ final class AppState {
         voices.install()
     }
 
-    func stopDrawing() {
-        drawing?.cancel()
-    }
-
     /// The welcome screen shows until a model is on the phone and the person
     /// has tapped Start once. Deleting every model brings it back.
     private var welcomed = UserDefaults.standard.bool(forKey: "lantern.welcomed")
     var showWelcome: Bool { !isPreview && (!welcomed || (store.installedEntries.isEmpty && !usingApple && !guidesOnly)) }
 
-    /// No model runs on this chip. The written guides and the phrases still do.
+    /// No model runs on this chip. The written guides still do.
     var guidesOnly: Bool { !usingApple && (!device.hasMetal || !device.hasAppleGPU || device.tier == .unsupported) }
 
     /// Who writes the replies right now.
@@ -177,7 +122,7 @@ final class AppState {
     /// Questions to tap. Without a model, only ones that have an answer.
     func starters(for persona: Persona) -> [String] {
         guard guidesOnly, persona.guide == nil else { return persona.starters }
-        return persona.starters.filter { Phrasebook.answer(to: $0, travelling: persona == .travel) != nil }
+        return []
     }
 
     /// What the lantern should be showing right now.
@@ -232,6 +177,7 @@ final class AppState {
         self.history = conversations.loadAll()
         self.lastStats = self.history.first?.messages.last { $0.stats != nil }?.stats
         images.purge(keeping: Set(self.history.flatMap { $0.messages.compactMap(\.imageName) }))
+        Self.removeDrawingModel()
         if isPreview { seedPreview() }
         wirePressure()
         pressure.start()
@@ -255,15 +201,11 @@ final class AppState {
         }
     }
 
-    /// Whose guide a reply came from. A first aid page can open while traveling.
-    func helper(for message: ChatMessage) -> Persona {
-        persona.guide == nil && message.sources != nil ? .firstAid : persona
-    }
-
     /// The passages a reply was written from, best match first.
     func passages(for message: ChatMessage) -> [Passage] {
-        guard let guide = helper(for: message).guide, let guides, let titles = message.sources else { return [] }
-        let all = guidesOnly ? Guide.allCases.flatMap { guides.passages(in: $0) } : guides.passages(in: guide)
+        guard let guide = persona.guide, let guides, let titles = message.sources else { return [] }
+        // The open guide first: both have a page on calling for help.
+        let all = guides.passages(in: guide) + (guidesOnly ? guides.passages.filter { $0.guide != guide } : [])
         return titles.compactMap { title in all.first { $0.title == title } }
     }
 
@@ -288,32 +230,35 @@ final class AppState {
         default: break
         }
         impact.seedPreview(replies: 214, tokens: 18_930, seconds: 480, characters: 96_400)
-        var chat = Conversation(modelId: ModelCatalog.qwen2_5_1_5B.id)
-        chat.messages = [
-            ChatMessage(role: .user, text: "Someone has a deep cut on their hand that will not stop bleeding."),
-            ChatMessage(role: .assistant, text: "1. Press hard, directly on the cut. Use a clean cloth.\n2. Do not lift it to look. Add more cloth on top.\n3. Keep pressing for ten minutes. Raise the hand.\n4. Watch for signs of shock. Pale, cold or faint.\n\nIs the cloth soaking through?",
-                        stats: GenerationStats(promptTokens: 412, generatedTokens: 78, tokensPerSecond: 39.6, promptSeconds: 0.31, timeToFirstToken: 0.38),
-                        sources: ["Severe bleeding", "Shock"]),
-        ]
+        // The guide's own page, as `send` shows it.
+        let page = GuideLibrary().passages(in: .roadside).first { $0.title == "Flat tire" }
+        var chat = Conversation(modelId: selectedEntry.id, messages: [
+            ChatMessage(role: .user, text: "I have a flat tire. What do I do?"),
+            ChatMessage(role: .assistant, text: ReplyBlocks.numbered(fromGuide: page?.text ?? ""), sources: ["Flat tire"]),
+        ])
         chat.refreshTitle()
-        chat.persona = .firstAid
+        chat.persona = .roadside
         history = [chat] + Self.previewHistory
         lastStats = chat.messages.last?.stats
         // At the pace replies are held to, see `WritingPace`.
         speedTrace = [6, 14, 29, 37, 39, 40, 39, 40, 40, 39, 40, 40, 39, 40, 40, 40, 39, 40, 40, 40]
         switch LaunchArguments.value(for: "scene") {
-        case "chat":
+        case "chat", "tire":
             current = chat
-            persona = .firstAid
+            persona = .roadside
+        case "urgent":
+            var help = ChatMessage(role: .assistant, text: Urgent.danger.answer())
+            help.callsForHelp = true
+            current.messages = [ChatMessage(role: .user, text: "My dad has chest pain"), help]
         case "writing":
             var open = chat
-            let reply = ChatMessage(role: .assistant, text: "", sources: ["Severe bleeding"])
+            let reply = ChatMessage(role: .assistant, text: "", sources: ["Flat tire"])
             open.messages[1] = reply
             current = open
-            persona = .firstAid
+            persona = .roadside
             isGenerating = true
             streamingMessageId = reply.id
-            streamingText = "1. Press hard, directly on the cut. Use a clean cloth.\n2. Do not lift it to look. Add more cloth"
+            streamingText = "1. Get the car fully off the road on flat firm ground.\n2. Hazards on, parking brake on, in gear or"
         case "long":
             // A reply taller than the page, still being written.
             let reply = ChatMessage(role: .assistant, text: "")
@@ -330,25 +275,6 @@ final class AppState {
             current = Self.previewPacking
             persona = .dayOut
             history = [current] + Self.previewHistory
-        case "phrases":
-            let question = "How do I say I am allergic to nuts in Italian?"
-            let answer = Phrasebook.answer(to: question, travelling: true)
-            var phrases = ChatMessage(role: .assistant, text: answer?.text ?? "")
-            phrases.phrases = answer?.lines
-            current.messages = [ChatMessage(role: .user, text: question), phrases]
-            persona = .travel
-        case "tire":
-            // The guide's own page, as `send` shows it.
-            let page = GuideLibrary().passages(in: .roadside).first { $0.title == "Flat tire" }
-            var tyre = Conversation(modelId: selectedEntry.id, messages: [
-                ChatMessage(role: .user, text: "I have a flat tire. What do I do?"),
-                ChatMessage(role: .assistant, text: ReplyBlocks.numbered(fromGuide: page?.text ?? ""), sources: ["Flat tire"]),
-            ])
-            tyre.persona = .roadside
-            tyre.refreshTitle()
-            current = tyre
-            persona = .roadside
-            history = [tyre] + Self.previewHistory
         default: break
         }
         context = ContextUsage(tokens: 1_204, limit: 8_192)
@@ -573,12 +499,12 @@ final class AppState {
         }).map(Self.forModel)
     }
 
-    /// The built-in phrases are kept from the model. Shown them, a small one
-    /// writes more that look the same and are made up.
+    /// The fixed answers are kept from the model. Shown them, a small one
+    /// starts sending everybody to the emergency number.
     nonisolated static func forModel(_ message: ChatMessage) -> ChatMessage {
-        guard message.phrases != nil else { return message }
+        guard message.callsForHelp != nil else { return message }
         var told = message
-        told.text = "The built-in phrases for that are on the screen."
+        told.text = "The app answered that one."
         return told
     }
 
@@ -608,6 +534,7 @@ final class AppState {
         guard store.installedModel(for: selectedEntry) != nil else {
             throw ModelStoreError.notInstalled(selectedEntry.id)
         }
+        if selectedEntry.revision == nil, CustomModels.isCustom(selectedEntry) { throw CustomModelError.addAgain(selectedEntry.displayName) }
         let already = await engine.loadedEntry
         if already == selectedEntry, engineState != .empty { return }
         await syncEngineState()
@@ -660,7 +587,6 @@ final class AppState {
         lastError = nil
         speaker.stop()
         // Whatever is still being made was for the chat being left.
-        drawing?.cancel()
         compaction?.cancel()
         reply?.cancel()
         guard let id = streamingMessageId else { return }
@@ -699,16 +625,13 @@ final class AppState {
     private func answerFromGuides(_ prompt: String, into id: UUID) async {
         let library = await library.value
         let open = persona.guide
-        // Every guide, whichever is open: in First aid alone, "flat tire"
-        // finds "lay them flat".
-        let guides = Guide.allCases
         // "Tell me a joke" is not about where you told people you would be.
         let query = prompt.replacing(/(?i)^\s*(please )?(can you |could you )?(tell|show|give) me( about)?\s/, with: "")
-        let found = await Task.detached {
-            guides.compactMap { guide in library.retrieve(query, in: guide).first.map { (guide, $0) } }.max { $0.1.score < $1.1.score }
-        }.value
+        let found = await Task.detached { library.lookUpEverywhere(query, open: open) }.value
         guard !Task.isCancelled else { return }
-        if let (guide, best) = found, best.score >= GuideLibrary.clearMatch {
+        if let best = found, library.answers(best, to: query) {
+            // Any guide, whichever is open.
+            let guide = best.passage.guide
             if open != guide, let helper = Persona.allCases.first(where: { $0.guide == guide }) { persona = helper }
             update(id) {
                 $0.sources = [best.passage.title]
@@ -722,8 +645,8 @@ final class AppState {
     }
 
     static func guidesOnlyReply(in guide: Guide?) -> String {
-        if guide != nil { return "No page in this guide fits that. Try the problem in a few words, like \u{201C}bleeding\u{201D} or \u{201C}flat tire\u{201D}. If someone is in danger, call for help now." }
-        return "\(DeviceCapability.chipReason) Lantern can still open its First aid, Roadside and Outdoors guides, and its allergy and emergency phrases for travel. Those are built in and work with no internet."
+        if guide != nil { return "No page in this guide fits that. Try the problem in a few words, like \u{201C}flat tire\u{201D} or \u{201C}lost\u{201D}. If someone is in danger, call for help now." }
+        return "\(DeviceCapability.chipReason) Lantern can still open its Roadside and Outdoors guides. They are built in and work with no internet."
     }
 
     /// Point the engine at the conversation on screen. Cheap: the KV cache is
@@ -768,7 +691,9 @@ final class AppState {
         speaker.stop()
         var imageName: String?
         var imageURL: URL?
-        if let picture {
+        let need = Urgent.need(in: prompt, after: current.messages.filter { $0.role == .user }.map(\.text))
+        // Help does not wait for a model that sees photos.
+        if let picture, need == nil || visionEntry != nil {
             // A picture needs a model that can see. Switch to one if the
             // selected model cannot, or say so if none is on the phone.
             guard let vision = visionEntry else {
@@ -813,18 +738,18 @@ final class AppState {
                 // Retrieval is a few milliseconds of BM25 plus one sentence
                 // embedding, off the main actor.
                 var hits: [RetrievedPassage] = []
-                // It must not guess what it is, or who made it.
-                if imageURL == nil, let about = AboutItself.answer(to: prompt, writer: writer, device: Platform.product) {
-                    update(assistant.id) { $0.text = about }
+                // Someone hurt, or words that could hurt them if they were
+                // wrong: the app answers, on every device and with a photo too.
+                if let need {
+                    update(assistant.id) { $0.text = need.answer(); $0.callsForHelp = need.offersCall }
                     streamingMessageId = nil
                     persist()
                     resetEngineConversation()
                     return
                 }
-                // Allergies and emergencies in another language are answered
-                // here, not by a model: nobody can check words they do not speak.
-                if imageURL == nil, let phrases = Phrasebook.answer(to: prompt, after: Array(asked), travelling: persona == .travel) {
-                    update(assistant.id) { $0.text = phrases.text; $0.phrases = phrases.lines }
+                // It must not guess what it is, or who made it.
+                if imageURL == nil, let about = AboutItself.answer(to: prompt, writer: writer, device: Platform.product) {
+                    update(assistant.id) { $0.text = about }
                     streamingMessageId = nil
                     persist()
                     resetEngineConversation()
@@ -834,34 +759,18 @@ final class AppState {
                     await answerFromGuides(prompt, into: assistant.id)
                     return
                 }
-                // "Should I lie down?" while traveling is for the first aid guide.
-                if guide == nil, imageURL == nil, let query = Phrasebook.firstAidQuery(for: prompt, after: Array(asked), travelling: persona == .travel) {
-                    let library = await library.value
-                    let best = await Task.detached { library.retrieve(query, in: .firstAid).first }.value
-                    try Task.checkCancellation()
-                    if let best, best.score >= GuideLibrary.clearMatch {
-                        update(assistant.id) {
-                            $0.sources = [best.passage.title]
-                            $0.text = ReplyBlocks.numbered(fromGuide: best.passage.text)
-                        }
-                        streamingMessageId = nil
-                        persist()
-                        resetEngineConversation()
-                        return
-                    }
-                }
                 if let guide {
                     let library = await library.value
-                    let query = GuideLibrary.query(for: prompt, after: asked)
-                    hits = await Task.detached { library.retrieve(query, in: guide) }.value
+                    let earlier = Array(asked)
+                    hits = await Task.detached { @Sendable [prompt, earlier, guide, library] in library.lookUp(prompt, after: earlier, in: guide) }.value
                     try Task.checkCancellation()
                     if !hits.isEmpty { update(assistant.id) { $0.sources = hits.map(\.passage.title) } }
                 }
                 // The first time a page clearly fits, the page is the answer,
                 // before any model loads. A 1B model copies it well most of the
-                // time, and most of the time is not enough for CPR. The model
+                // time, and most of the time is not enough on the side of a road. The model
                 // answers what comes after.
-                if imageURL == nil, let best = hits.first, best.score >= GuideLibrary.clearMatch,
+                if imageURL == nil, let best = hits.first, await library.value.answers(best, to: GuideLibrary.query(for: prompt, after: asked)),
                    !opened.contains(best.passage.title) {
                     update(assistant.id) { $0.text = ReplyBlocks.numbered(fromGuide: best.passage.text) }
                     streamingMessageId = nil
@@ -895,6 +804,7 @@ final class AppState {
                 let name = asked.isEmpty ? "" : profile.name
                 // A voice cut off mid-breath still has the graphics chip.
                 await speaker.settle()
+                var tookOver = false
                 attempts: for attempt in 0 ... 1 {
                     buffer = ""
                     var tokens = 0
@@ -928,6 +838,7 @@ final class AppState {
                             // lays the reply out again, and more often looks the same.
                             let now = ContinuousClock.now
                             if now - lastText > .milliseconds(100) {
+                                if Urgent.isFirstAid(buffer) { tookOver = true; break attempts }
                                 streamingText = Greeting.removed(from: buffer, name: name)
                                 lastText = now
                             }
@@ -954,12 +865,22 @@ final class AppState {
                     }
                     break
                 }
-                update(assistant.id) { $0.text = Greeting.removed(from: buffer, name: name) }
+                // Once more at the end: a stopped reply gets here too.
+                if tookOver || Urgent.isFirstAid(buffer) || (guide == nil && Urgent.sendsForHelp(buffer, to: prompt)) {
+                    // First aid from a model's memory comes off the screen.
+                    if !usingApple { await engine.abandonGeneration() }
+                    update(assistant.id) { $0.text = Urgent.danger.answer(); $0.callsForHelp = true; $0.stats = nil; $0.sources = nil }
+                    streamingMessageId = nil
+                    if current.id == chat { resetEngineConversation() }
+                } else {
+                    update(assistant.id) { $0.text = Greeting.removed(from: buffer, name: name) }
+                }
             } catch is CancellationError {
                 // Stopped by the user or by a pressure unload; keep what arrived.
                 // Stopped before the first word: take the empty reply away.
                 if let partial = streamingText, !partial.isEmpty {
-                    update(assistant.id) { $0.text = partial }
+                    let isFirstAid = Urgent.isFirstAid(partial)
+                    update(assistant.id) { $0.text = isFirstAid ? Urgent.danger.answer() : partial; if isFirstAid { $0.callsForHelp = true; $0.sources = nil } }
                 } else {
                     current.messages.removeAll { $0.id == assistant.id && $0.text.isEmpty }
                 }

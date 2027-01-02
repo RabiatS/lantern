@@ -2,7 +2,6 @@ import CoreGraphics
 import Foundation
 import Testing
 @testable import Lantern
-@testable import StableDiffusion
 
 /// What the app promises about privacy, and what it does with files and numbers
 /// written by strangers. Each of these was a gap once.
@@ -155,7 +154,17 @@ struct PromiseTests {
 
     @Test func everyBuiltInModelIsOneExactVersion() {
         #expect(ModelCatalog.builtIn.allSatisfy { $0.revision?.count == 40 })
-        #expect(PictureModel.files.allSatisfy { $0.sha256?.count == 64 })
+    }
+
+    @Test func theOldDrawingModelIsClearedAndNothingElse() throws {
+        let support = folder(), files = FileManager.default
+        for name in ["PictureModel/models", "Models"] {
+            try files.createDirectory(at: support.appending(path: name), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: support.appending(path: name + "/file"))
+        }
+        AppState.removeDrawingModel(in: support)
+        #expect(!files.fileExists(atPath: support.appending(path: "PictureModel").path))
+        #expect(files.fileExists(atPath: support.appending(path: "Models/file").path))
     }
 
     @Test func aStoredPictureNameCannotPointElsewhere() {
@@ -165,12 +174,4 @@ struct PromiseTests {
         #expect(images.url(for: own).lastPathComponent == own)
     }
 
-    @Test func aLongPictureDescriptionFits() {
-        let tokenizer = CLIPTokenizer(merges: ["a b"], vocabulary: ["<|startoftext|>": 1, "<|endoftext|>": 2, "a</w>": 3])
-        for count in [1, 75, 76, 400] {
-            let tokens = tokenizer.tokenize(text: Array(repeating: "a", count: count).joined(separator: " "))
-            #expect(tokens.count == min(count, 75) + 2)
-            #expect(tokens.first == 1 && tokens.last == 2)
-        }
-    }
 }

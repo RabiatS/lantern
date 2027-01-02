@@ -6,7 +6,7 @@ import Foundation
 /// Every prompt here is short on purpose. A 1B model follows sixty words far
 /// better than three hundred, and every word of instruction is prefilled on
 /// each turn. The personas beyond "general" are the ones that matter when there
-/// is no signal: stranded on a road, hurt on a trail, lost in a city where you
+/// is no signal: stranded on a road, lost on a trail or in a city where you
 /// do not speak the language, or just waiting somewhere with nothing to do.
 nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
     case general
@@ -14,7 +14,6 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
     case dayOut
     case tutor
     case roadside
-    case firstAid
     case outdoors
     case travel
     case calm
@@ -28,7 +27,6 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
         case .dayOut: "Day out"
         case .tutor: "Homework"
         case .roadside: "Roadside"
-        case .firstAid: "First aid"
         case .outdoors: "Outdoors"
         case .travel: "Travel"
         case .calm: "Calm"
@@ -45,7 +43,6 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
         case .dayOut: "bag"
         case .tutor: "graduationcap"
         case .roadside: "car"
-        case .firstAid: "cross.case"
         case .outdoors: "mountain.2"
         case .travel: "globe"
         case .calm: "wind"
@@ -62,7 +59,6 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
         case .dayOut: "Lists, packing, quick answers"
         case .tutor: "Explains it, then lets you try"
         case .roadside: "Flat tire, dead battery, staying safe"
-        case .firstAid: "Steps while help is on the way"
         case .outdoors: "Lost, cold or out of water"
         case .travel: "Phrases and getting unstuck"
         case .calm: "Company while you wait it out"
@@ -80,9 +76,8 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
         case .dayOut: "Make me a shopping list for tacos for four, and remind me what else to grab for a picnic after."
         case .tutor: "I do not get why negative times negative is positive. Help me understand it."
         case .roadside: "My car will not start and I am on a quiet road. What do I do first?"
-        case .firstAid: "Someone has a deep cut on their hand that will not stop bleeding."
         case .outdoors: "I am lost on a hike, it is getting dark and cold. What now?"
-        case .travel: "How do I ask for a pharmacy in Spanish, politely?"
+        case .travel: "How do I ask for the train station in Spanish, politely?"
         case .calm: "I am stuck at a station overnight and feeling anxious."
         case .fieldNotes: "Turn this into a list: need milk eggs and the blue folder from the office also call dentist tuesday"
         case .electronicsTutor: "Why does my LED burn out without a resistor?"
@@ -97,9 +92,8 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
         case .dayOut: ["What do I pack for one night away?", "What should I check before leaving home?"]
         case .tutor: ["Explain fractions with an example", "Quiz me on photosynthesis"]
         case .roadside: ["I have a flat tire", "My engine is overheating"]
-        case .firstAid: ["Someone has burned their hand", "Someone is choking"]
         case .outdoors: ["How do I make water safe to drink?", "How do I signal for help?"]
-        case .travel: ["I missed the last train", "How do I say I am allergic to nuts in French?"]
+        case .travel: ["I missed the last train", "How do I order two coffees in French?"]
         case .calm: ["Help me slow my breathing", "Distract me for five minutes"]
         case .fieldNotes: ["Turn my notes into a to-do list", "Shorten this for a text message"]
         case .electronicsTutor: ["How do I read a resistor?", "How do I measure current safely?"]
@@ -108,15 +102,14 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
     }
 
     /// The five on the home screen; the rest are one tap further.
-    static let onHome: [Persona] = [.firstAid, .roadside, .outdoors, .travel, .tutor]
+    static let onHome: [Persona] = [.roadside, .outdoors, .travel, .tutor, .curious]
     /// The ones that work where no model does.
-    static let withoutModel: [Persona] = [.firstAid, .roadside, .outdoors, .travel]
+    static let withoutModel: [Persona] = [.roadside, .outdoors]
 
     /// The bundled guide a persona answers from. Retrieval runs on every send
     /// and the passages go into the prompt ahead of the question.
     var guide: Guide? {
         switch self {
-        case .firstAid: .firstAid
         case .roadside: .roadside
         case .outdoors: .outdoors
         default: nil
@@ -155,23 +148,16 @@ nonisolated enum Persona: String, CaseIterable, Codable, Sendable {
                 + "stranded with a car. Safety first: get off the road, hazard lights, stay visible, "
                 + "call emergency services if anyone is hurt or the position is dangerous. Then give "
                 + "short numbered steps for the problem at hand. Ask one question at a time. Say when "
-                + "something needs a professional. Keep every answer under 120 words."
-
-        case .firstAid:
-            "You are a first aid guide on a \(Platform.device) with no internet. The emergency "
-                + "number is already on the screen; tell them to call emergency services whenever a "
-                + "life may be at risk. Give first aid steps "
-                + "as a short numbered list, one action per line, in the order to do them. Ask what the person can see or do if you need to know. "
-                + "Do not diagnose. Do not suggest medicines beyond basic first aid. If unsure, say so "
-                + "and repeat the advice to get professional help. Keep every answer under 120 words."
+                + "something needs a professional. Do not give first aid or medical advice. Keep every answer under 120 words."
 
         case .outdoors:
             "You are an outdoors survival guide on a \(Platform.device) with no internet. The person may be "
-                + "lost, cold, hurt, or out of water. Priorities in order: stay put if lost, shelter "
+                + "lost, cold or out of water. Priorities in order: stay put if lost, shelter "
                 + "and warmth, water, signaling for help, then food. Give short numbered steps and "
                 + "plain reasons. Ask one question at a time about terrain, weather and supplies. "
-                + "Warn clearly about hypothermia, dehydration and moving in the dark. Keep every "
-                + "answer under 120 words."
+                + "Warn clearly about cold, wet and moving in the dark. Do not give first aid or "
+                + "medical advice: if anyone is hurt, tell them to call for help. Keep every answer "
+                + "under 120 words."
 
         case .travel:
             "You are a travel phrasebook and etiquette guide on a \(Platform.device) with no internet. When "

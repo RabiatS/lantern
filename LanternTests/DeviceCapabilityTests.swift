@@ -33,7 +33,6 @@ struct DeviceCapabilityTests {
         for entry in ModelCatalog.all {
             #expect(!DeviceCapability.verdict(for: entry, report: phone).allowsDownload, "\(entry.id)")
         }
-        #expect(!PictureModel.verdict(report: phone).allowsDownload)
         #expect(!NaturalVoice.verdict(report: phone).allowsDownload)
     }
 

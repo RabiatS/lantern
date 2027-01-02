@@ -11,7 +11,6 @@
 		1A0000000000000000000035 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000032 /* MLXLMCommon */; };
 		1A0000000000000000000042 /* Tokenizers in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000041 /* Tokenizers */; };
 		1A0000000000000000000052 /* MLXVLM in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000051 /* MLXVLM */; };
-		1A0000000000000000000062 /* StableDiffusion in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000061 /* StableDiffusion */; };
 		1A0000000000000000000072 /* Hub in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000071 /* Hub */; };
 		1A0000000000000000000082 /* Kokoro in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000081 /* Kokoro */; };
 /* End PBXBuildFile section */
@@ -66,7 +65,6 @@
 				1A0000000000000000000035 /* MLXLMCommon in Frameworks */,
 				1A0000000000000000000042 /* Tokenizers in Frameworks */,
 				1A0000000000000000000052 /* MLXVLM in Frameworks */,
-				1A0000000000000000000062 /* StableDiffusion in Frameworks */,
 				1A0000000000000000000072 /* Hub in Frameworks */,
 				1A0000000000000000000082 /* Kokoro in Frameworks */,
 			);
@@ -124,7 +122,6 @@
 				1A0000000000000000000032 /* MLXLMCommon */,
 				1A0000000000000000000041 /* Tokenizers */,
 				1A0000000000000000000051 /* MLXVLM */,
-				1A0000000000000000000061 /* StableDiffusion */,
 				1A0000000000000000000071 /* Hub */,
 				1A0000000000000000000081 /* Kokoro */,
 			);
@@ -186,7 +183,6 @@
 			packageReferences = (
 				1A0000000000000000000030 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */,
 				1A0000000000000000000040 /* XCRemoteSwiftPackageReference "swift-transformers" */,
-				1A0000000000000000000060 /* XCLocalSwiftPackageReference "Packages/StableDiffusionKit" */,
 				1A0000000000000000000080 /* XCLocalSwiftPackageReference "Packages/KokoroKit" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -446,10 +442,6 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		1A0000000000000000000060 /* XCLocalSwiftPackageReference "Packages/StableDiffusionKit" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = Packages/StableDiffusionKit;
-		};
 		1A0000000000000000000080 /* XCLocalSwiftPackageReference "Packages/KokoroKit" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/KokoroKit;
@@ -495,11 +487,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 1A0000000000000000000030 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
 			productName = MLXVLM;
-		};
-		1A0000000000000000000061 /* StableDiffusion */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 1A0000000000000000000060 /* XCLocalSwiftPackageReference "Packages/StableDiffusionKit" */;
-			productName = StableDiffusion;
 		};
 		1A0000000000000000000071 /* Hub */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -7,29 +7,6 @@ import Testing
 /// thing this app can do.
 struct GuideLookupTests {
     static let questions: [(Guide, String, [String])] = [
-        (.firstAid, "Someone has a deep cut on their hand that will not stop bleeding.", ["Severe"]),
-        (.firstAid, "Someone has burned their hand", ["Burns"]),
-        (.firstAid, "Someone is choking", ["Choking"]),
-        (.firstAid, "My dad has chest pain and his arm hurts", ["Heart"]),
-        (.firstAid, "She collapsed and is not breathing", ["Unresponsive and not"]),
-        (.firstAid, "He is unconscious but still breathing", ["Unresponsive but"]),
-        (.firstAid, "Her face is drooping and her speech is slurred", ["Stroke"]),
-        (.firstAid, "A bee stung me", ["Bites"]),
-        (.firstAid, "My throat is swelling after eating nuts", ["Severe allergic"]),
-        (.firstAid, "My friend is having a fit", ["Seizure"]),
-        (.firstAid, "I twisted my ankle", ["Sprains"]),
-        (.firstAid, "I think my arm is broken", ["Broken"]),
-        (.firstAid, "My nose will not stop bleeding", ["Nosebleed"]),
-        (.firstAid, "My child swallowed bleach", ["Poisoning"]),
-        (.firstAid, "He hit his head and is confused", ["Head"]),
-        (.firstAid, "I cannot breathe and I lost my inhaler", ["Asthma"]),
-        (.firstAid, "She fainted", ["Fainting"]),
-        (.firstAid, "I got something in my eye", ["Eye"]),
-        (.firstAid, "He is diabetic and shaking", ["Diabetic"]),
-        (.firstAid, "I spilled boiling water on my leg", ["Burns"]),
-        (.firstAid, "Someone took too many pills", ["Poisoning"]),
-        (.firstAid, "He got too hot and is dizzy", ["Heat"]),
-        (.firstAid, "I scraped my knee", ["Minor"]),
         (.roadside, "My car will not start and I am on a quiet road. What do I do first?", ["Car will not start", "First"]),
         (.roadside, "I have a flat tyre", ["Flat"]),
         (.roadside, "I have a flat tire", ["Flat"]),
@@ -47,35 +24,12 @@ struct GuideLookupTests {
         (.outdoors, "How do I make water safe to drink?", ["Water"]),
         (.outdoors, "How do I signal for help?", ["Signaling"]),
         (.outdoors, "I have no water left", ["Water"]),
-        (.outdoors, "My friend is shivering and confused", ["Hypothermia"]),
         (.outdoors, "There is a thunderstorm coming", ["Lightning"]),
         (.outdoors, "How do I cross a river?", ["Rivers"]),
         (.outdoors, "There is a bear", ["Animals"]),
         (.outdoors, "Which way is north?", ["Finding"]),
         (.outdoors, "How do I build a shelter?", ["Shelter"]),
-        (.outdoors, "I twisted my ankle on the trail", ["Injuries"]),
-        (.outdoors, "It is very hot and I feel dizzy", ["Heat"]),
         (.outdoors, "How do I start a fire?", ["Shelter"]),
-        (.firstAid, "there's blood everywhere from his leg", ["Severe"]),
-        (.firstAid, "grandma isn't breathing", ["Unresponsive and not"]),
-        (.firstAid, "he stopped breathing", ["Unresponsive and not"]),
-        (.firstAid, "she won't wake up but she's breathing fine", ["Unresponsive but"]),
-        (.firstAid, "the baby has a grape stuck in his throat", ["Choking"]),
-        (.firstAid, "I touched a hot pan", ["Burns"]),
-        (.firstAid, "I think I'm having a heart attack", ["Heart"]),
-        (.firstAid, "one side of his mouth is hanging down", ["Stroke"]),
-        (.firstAid, "a dog bit my son", ["Bites"]),
-        (.firstAid, "she ate peanuts and her lips are swelling", ["Severe allergic"]),
-        (.firstAid, "he is shaking on the floor and his eyes rolled back", ["Seizure"]),
-        (.firstAid, "I rolled my ankle playing football", ["Sprains"]),
-        (.firstAid, "my wrist looks bent the wrong way after a fall", ["Broken"]),
-        (.firstAid, "bloody nose", ["Nosebleed"]),
-        (.firstAid, "my toddler drank cleaning fluid", ["Poisoning"]),
-        (.firstAid, "she fell off a ladder and hit her head", ["Head"]),
-        (.firstAid, "wheezing badly and no inhaler", ["Asthma"]),
-        (.firstAid, "he fell in a frozen lake", ["Hypothermia"]),
-        (.firstAid, "paper cut", ["Minor"]),
-        (.firstAid, "my blood sugar is very low", ["Diabetic"]),
         (.roadside, "the car makes a clicking noise when I turn the key", ["Car will not", "Jump"]),
         (.roadside, "I hit a nail and the tyre is losing air", ["Flat"]),
         (.roadside, "my tire blew out", ["Flat"]),
@@ -97,13 +51,43 @@ struct GuideLookupTests {
         (.outdoors, "I can't find the trail", ["Lost"]),
         (.outdoors, "can I drink from this stream", ["Water"]),
         (.outdoors, "how will a helicopter see me", ["Signaling"]),
-        (.outdoors, "my hands are numb and I can't stop shivering", ["Hypothermia"]),
         (.outdoors, "lightning is close", ["Lightning"]),
         (.outdoors, "I saw a snake", ["Animals"]),
         (.outdoors, "where should I sleep tonight, it is freezing", ["Shelter"]),
-        (.outdoors, "I have a bad blister", ["Injuries"]),
         (.outdoors, "no bars on my phone", ["Calling"]),
     ]
+
+    /// What was asked, then a short message, and the page that message needs.
+    static let followUps: [(String, String, String)] = [
+        ("I have a flat tire. What do I do?", "Now the engine is overheating", "Overheating"),
+        ("My car will not start and it is getting dark", "I locked my keys in", "Locked"),
+        // Still about the first thing.
+        ("I have a flat tire and no idea what to do", "What next?", "Flat"),
+        ("I have a flat tire and no idea what to do", "Yes", "Flat"),
+        ("The engine is overheating on the freeway", "How long for?", "Overheating"),
+    ]
+
+    @Test func aNewProblemOpensItsOwnPageAndADetailDoesNot() {
+        let library = GuideLibrary()
+        for (asked, then, page) in Self.followUps {
+            let top = library.lookUp(then, after: [asked], in: .roadside).first
+            #expect(top?.passage.title.hasPrefix(page) == true, "\(asked) / \(then): \(top?.passage.title ?? "nothing") \(top?.score ?? 0)")
+        }
+    }
+
+    /// On a device that runs no model, every guide is searched at once.
+    @Test func theOpenGuideKeepsItsOwnQuestions() {
+        let library = GuideLibrary()
+        for (guide, question, _) in Self.questions {
+            let top = library.lookUpEverywhere(question, open: guide)?.passage
+            #expect(top?.guide == guide, "\(question): \(top?.id ?? "nothing")")
+        }
+    }
+
+    @Test(arguments: ["My car battery is dead. What do I do?", "I hit a nail and the tyre is losing air", "I broke down on the motorway", "I have a flat tire"])
+    func aCarIsNotAPatient(_ question: String) {
+        #expect(GuideLibrary().lookUpEverywhere(question, open: .outdoors)?.passage.guide == .roadside)
+    }
 
     private func topPage(_ question: String, in guide: Guide, _ library: GuideLibrary) -> String {
         library.retrieve(question, in: guide).first?.passage.title ?? "nothing"
@@ -116,27 +100,16 @@ struct GuideLookupTests {
             return !pages.contains { top.hasPrefix($0) }
         }
         #expect(misses.count <= 4, "\(misses.map(\.1))")
+        // Nearly all of them are answered by the page, before any model.
+        let unanswered = Self.questions.filter { guide, question, _ in !(library.retrieve(question, in: guide).first.map { library.answers($0, to: question) } ?? false) }
+        #expect(unanswered.count <= 6, "\(unanswered.map(\.1))")
     }
 
-    @Test func askingHowToTreatSomethingOpensItsPage() {
-        let library = GuideLibrary()
-        let pages = ["burn": "Burns", "nosebleed": "Nosebleed", "sprained ankle": "Sprains", "broken arm": "Broken", "head injury": "Head", "bee sting": "Bites", "heat stroke": "Heat",
-                     "seizure": "Seizure", "stroke": "Stroke", "heart attack": "Heart", "deep cut": "Severe", "small cut": "Minor", "hypothermia": "Hypothermia", "asthma attack": "Asthma", "shock": "Shock", "eye injury": "Eye"]
-        for (problem, page) in pages {
-            for question in ["How do you treat a \(problem)?", "What is the treatment for a \(problem)?", "first aid for a \(problem)", "How do I deal with a \(problem)?"] {
-                let top = topPage(question, in: .firstAid, library)
-                #expect(top.hasPrefix(page), "\(question) opened \(top)")
-            }
-        }
-    }
-
-    @Test func breathingAndNotBreathingNeverSwap() {
-        let library = GuideLibrary()
-        for question in ["She collapsed and is not breathing", "grandma isn't breathing", "he stopped breathing"] {
-            #expect(topPage(question, in: .firstAid, library).contains("CPR"), "\(question)")
-        }
-        for question in ["He is unconscious but still breathing", "she won't wake up but she's breathing fine"] {
-            #expect(topPage(question, in: .firstAid, library).contains("recovery"), "\(question)")
+    /// Nobody trained has checked any, so none may come back by accident.
+    @Test func theGuidesGiveNoFirstAid() {
+        for page in GuideLibrary().passages {
+            #expect(!Urgent.isFirstAid(page.text), "\(page.title)")
+            #expect(page.text.range(of: "CPR|sprain|splint|wound|hypothermia|heat stroke|bandage", options: .regularExpression) == nil, "\(page.title)")
         }
     }
 
